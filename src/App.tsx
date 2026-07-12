@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type {
   ImportFileAnalysis,
   SelectedImportFile,
+  ShopeeBalanceParseResult,
 } from './shared/imports';
 
 type SectionId =
@@ -26,6 +27,14 @@ interface MetricCard {
   value: string;
   description: string;
   status: 'neutral' | 'positive' | 'warning';
+}
+
+interface ProcessedShopeeReport {
+  key: string;
+  filePath: string;
+  fileName: string;
+  sheetName: string;
+  result: ShopeeBalanceParseResult;
 }
 
 const navigationItems: NavigationItem[] = [
@@ -117,44 +126,75 @@ const sectionDescriptions: Record<SectionId, string> = {
     'Gerencie projetos, marketplaces, custos, integrações e preferências.',
 };
 
-function formatFileSize(sizeInBytes: number): string {
+const currencyFormatter = new Intl.NumberFormat(
+  'pt-BR',
+  {
+    style: 'currency',
+    currency: 'BRL',
+  },
+);
+
+function formatCurrency(
+  value: number | null,
+): string {
+  if (value === null) {
+    return 'Não disponível';
+  }
+
+  return currencyFormatter.format(value);
+}
+
+function formatFileSize(
+  sizeInBytes: number,
+): string {
   if (sizeInBytes < 1024) {
     return `${sizeInBytes} bytes`;
   }
 
-  const sizeInKilobytes = sizeInBytes / 1024;
+  const sizeInKilobytes =
+    sizeInBytes / 1024;
 
   if (sizeInKilobytes < 1024) {
     return `${sizeInKilobytes.toFixed(1)} KB`;
   }
 
-  const sizeInMegabytes = sizeInKilobytes / 1024;
+  const sizeInMegabytes =
+    sizeInKilobytes / 1024;
 
   return `${sizeInMegabytes.toFixed(2)} MB`;
 }
 
-function formatConfidence(confidence: number): string {
+function formatConfidence(
+  confidence: number,
+): string {
   const percentage = Math.round(
-    Math.max(0, Math.min(confidence, 1)) * 100,
+    Math.max(
+      0,
+      Math.min(confidence, 1),
+    ) * 100,
   );
 
   return `${percentage}%`;
 }
 
-function getVisibleHeaders(headers: string[]): string {
+function getVisibleHeaders(
+  headers: string[],
+): string {
   if (headers.length === 0) {
     return 'Nenhum cabeçalho identificado';
   }
 
   const maximumVisibleHeaders = 8;
 
-  const visibleHeaders = headers.slice(
-    0,
-    maximumVisibleHeaders,
-  );
+  const visibleHeaders =
+    headers.slice(
+      0,
+      maximumVisibleHeaders,
+    );
 
   const remainingHeaders =
-    headers.length - visibleHeaders.length;
+    headers.length -
+    visibleHeaders.length;
 
   if (remainingHeaders <= 0) {
     return visibleHeaders.join(' · ');
@@ -167,52 +207,101 @@ function getVisibleHeaders(headers: string[]): string {
 }
 
 function App() {
-  const [activeSection, setActiveSection] =
-    useState<SectionId>('overview');
-
-  const [selectedFiles, setSelectedFiles] =
-    useState<SelectedImportFile[]>([]);
-
-  const [analyzedFiles, setAnalyzedFiles] =
-    useState<ImportFileAnalysis[]>([]);
-
-  const [isSelectingFiles, setIsSelectingFiles] =
-    useState(false);
-
-  const [isAnalyzingFiles, setIsAnalyzingFiles] =
-    useState(false);
-
-  const [importError, setImportError] =
-    useState<string | null>(null);
-
-  const activeNavigationItem = navigationItems.find(
-    (item) => item.id === activeSection,
+  const [
+    activeSection,
+    setActiveSection,
+  ] = useState<SectionId>(
+    'overview',
   );
 
-  const formattedDate = new Intl.DateTimeFormat(
-    'pt-BR',
-    {
-      weekday: 'long',
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-    },
-  ).format(new Date());
+  const [
+    selectedFiles,
+    setSelectedFiles,
+  ] = useState<
+    SelectedImportFile[]
+  >([]);
 
-  function openSection(section: SectionId) {
+  const [
+    analyzedFiles,
+    setAnalyzedFiles,
+  ] = useState<
+    ImportFileAnalysis[]
+  >([]);
+
+  const [
+    processedReports,
+    setProcessedReports,
+  ] = useState<
+    ProcessedShopeeReport[]
+  >([]);
+
+  const [
+    isSelectingFiles,
+    setIsSelectingFiles,
+  ] = useState(false);
+
+  const [
+    isAnalyzingFiles,
+    setIsAnalyzingFiles,
+  ] = useState(false);
+
+  const [
+    isProcessingReports,
+    setIsProcessingReports,
+  ] = useState(false);
+
+  const [
+    importError,
+    setImportError,
+  ] = useState<string | null>(
+    null,
+  );
+
+  const [
+    processingError,
+    setProcessingError,
+  ] = useState<string | null>(
+    null,
+  );
+
+  const activeNavigationItem =
+    navigationItems.find(
+      (item) =>
+        item.id === activeSection,
+    );
+
+  const formattedDate =
+    new Intl.DateTimeFormat(
+      'pt-BR',
+      {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'long',
+        year: 'numeric',
+      },
+    ).format(new Date());
+
+  function openSection(
+    section: SectionId,
+  ) {
     setActiveSection(section);
   }
 
   async function selectImportFiles() {
     setIsSelectingFiles(true);
     setImportError(null);
+    setProcessingError(null);
 
     try {
       const result =
-        await window.kuboAPI.selectImportFiles();
+        await window.kuboAPI
+          .selectImportFiles();
 
       if (result.error) {
-        setImportError(result.error);
+        setImportError(
+          result.error,
+        );
+
         return;
       }
 
@@ -220,30 +309,40 @@ function App() {
         return;
       }
 
-      setSelectedFiles((currentFiles) => {
-        const filesByPath = new Map<
-          string,
-          SelectedImportFile
-        >();
+      setSelectedFiles(
+        (currentFiles) => {
+          const filesByPath =
+            new Map<
+              string,
+              SelectedImportFile
+            >();
 
-        currentFiles.forEach((file) => {
-          filesByPath.set(
-            file.path.toLowerCase(),
-            file,
+          currentFiles.forEach(
+            (file) => {
+              filesByPath.set(
+                file.path.toLowerCase(),
+                file,
+              );
+            },
           );
-        });
 
-        result.files.forEach((file) => {
-          filesByPath.set(
-            file.path.toLowerCase(),
-            file,
+          result.files.forEach(
+            (file) => {
+              filesByPath.set(
+                file.path.toLowerCase(),
+                file,
+              );
+            },
           );
-        });
 
-        return Array.from(filesByPath.values());
-      });
+          return Array.from(
+            filesByPath.values(),
+          );
+        },
+      );
 
       setAnalyzedFiles([]);
+      setProcessedReports([]);
     } catch (error) {
       console.error(
         'Erro ao abrir o seletor de arquivos:',
@@ -259,7 +358,9 @@ function App() {
   }
 
   async function analyzeSelectedFiles() {
-    if (selectedFiles.length === 0) {
+    if (
+      selectedFiles.length === 0
+    ) {
       setImportError(
         'Selecione pelo menos um arquivo antes de iniciar a análise.',
       );
@@ -269,18 +370,27 @@ function App() {
 
     setIsAnalyzingFiles(true);
     setImportError(null);
+    setProcessingError(null);
+    setProcessedReports([]);
 
     try {
       const result =
-        await window.kuboAPI.analyzeImportFiles(
-          selectedFiles.map((file) => file.path),
-        );
+        await window.kuboAPI
+          .analyzeImportFiles(
+            selectedFiles.map(
+              (file) => file.path,
+            ),
+          );
 
       if (result.error) {
-        setImportError(result.error);
+        setImportError(
+          result.error,
+        );
       }
 
-      setAnalyzedFiles(result.files);
+      setAnalyzedFiles(
+        result.files,
+      );
     } catch (error) {
       console.error(
         'Erro ao analisar os arquivos:',
@@ -295,27 +405,171 @@ function App() {
     }
   }
 
-  function removeSelectedFile(filePath: string) {
-    setSelectedFiles((currentFiles) =>
-      currentFiles.filter(
-        (file) => file.path !== filePath,
-      ),
+  async function processShopeeReports() {
+    const targets: Array<{
+      filePath: string;
+      fileName: string;
+      sheetName: string;
+    }> = [];
+
+    analyzedFiles.forEach(
+      (analysis) => {
+        if (
+          analysis.status !==
+          'ready'
+        ) {
+          return;
+        }
+
+        analysis.sheets.forEach(
+          (sheet) => {
+            if (
+              sheet.identification
+                .reportType ===
+              'shopee_balance_transactions'
+            ) {
+              targets.push({
+                filePath:
+                  analysis.file.path,
+
+                fileName:
+                  analysis.file.name,
+
+                sheetName:
+                  sheet.name,
+              });
+            }
+          },
+        );
+      },
     );
 
-    setAnalyzedFiles((currentFiles) =>
-      currentFiles.filter(
-        (analysis) =>
-          analysis.file.path !== filePath,
-      ),
+    if (targets.length === 0) {
+      setProcessingError(
+        'Nenhum relatório de transações da Shopee foi identificado.',
+      );
+
+      return;
+    }
+
+    setIsProcessingReports(true);
+    setProcessingError(null);
+
+    const successfulReports:
+    ProcessedShopeeReport[] = [];
+
+    const processingErrors:
+    string[] = [];
+
+    try {
+      for (const target of targets) {
+        const response =
+          await window.kuboAPI
+            .parseShopeeBalanceReport({
+              filePath:
+                target.filePath,
+
+              sheetName:
+                target.sheetName,
+            });
+
+        if (
+          response.error ||
+          !response.result
+        ) {
+          processingErrors.push(
+            `${target.fileName}: ` +
+            `${response.error ?? 'erro desconhecido.'}`,
+          );
+
+          continue;
+        }
+
+        successfulReports.push({
+          key:
+            `${target.filePath}::` +
+            `${target.sheetName}`,
+
+          filePath:
+            target.filePath,
+
+          fileName:
+            target.fileName,
+
+          sheetName:
+            target.sheetName,
+
+          result:
+            response.result,
+        });
+      }
+
+      setProcessedReports(
+        successfulReports,
+      );
+
+      if (
+        processingErrors.length > 0
+      ) {
+        setProcessingError(
+          processingErrors.join(
+            ' | ',
+          ),
+        );
+      }
+    } catch (error) {
+      console.error(
+        'Erro ao processar os relatórios:',
+        error,
+      );
+
+      setProcessingError(
+        'Não foi possível processar as transações selecionadas.',
+      );
+    } finally {
+      setIsProcessingReports(false);
+    }
+  }
+
+  function removeSelectedFile(
+    filePath: string,
+  ) {
+    setSelectedFiles(
+      (currentFiles) =>
+        currentFiles.filter(
+          (file) =>
+            file.path !== filePath,
+        ),
+    );
+
+    setAnalyzedFiles(
+      (currentFiles) =>
+        currentFiles.filter(
+          (analysis) =>
+            analysis.file.path !==
+            filePath,
+        ),
+    );
+
+    setProcessedReports(
+      (currentReports) =>
+        currentReports.filter(
+          (report) =>
+            report.filePath !==
+            filePath,
+        ),
     );
 
     setImportError(null);
+    setProcessingError(null);
   }
 
   function clearSelectedFiles() {
     setSelectedFiles([]);
     setAnalyzedFiles([]);
+    setProcessedReports([]);
     setImportError(null);
+    setProcessingError(null);
   }
 
   return (
@@ -327,8 +581,13 @@ function App() {
           </div>
 
           <div className="brand-information">
-            <strong>KUBO</strong>
-            <span>Analytics</span>
+            <strong>
+              KUBO
+            </strong>
+
+            <span>
+              Analytics
+            </span>
           </div>
         </div>
 
@@ -369,14 +628,17 @@ function App() {
             .map((item) => (
               <button
                 className={
-                  activeSection === item.id
+                  activeSection ===
+                  item.id
                     ? 'navigation-button navigation-button-active'
                     : 'navigation-button'
                 }
                 key={item.id}
                 type="button"
                 onClick={() =>
-                  openSection(item.id)
+                  openSection(
+                    item.id,
+                  )
                 }
               >
                 <span className="navigation-icon">
@@ -396,14 +658,17 @@ function App() {
             .map((item) => (
               <button
                 className={
-                  activeSection === item.id
+                  activeSection ===
+                  item.id
                     ? 'navigation-button navigation-button-active'
                     : 'navigation-button'
                 }
                 key={item.id}
                 type="button"
                 onClick={() =>
-                  openSection(item.id)
+                  openSection(
+                    item.id,
+                  )
                 }
               >
                 <span className="navigation-icon">
@@ -442,12 +707,17 @@ function App() {
             </p>
 
             <h1>
-              {activeNavigationItem?.label ??
+              {activeNavigationItem
+                ?.label ??
                 'Kubo Analytics'}
             </h1>
 
             <p className="page-description">
-              {sectionDescriptions[activeSection]}
+              {
+                sectionDescriptions[
+                  activeSection
+                ]
+              }
             </p>
           </div>
 
@@ -466,7 +736,9 @@ function App() {
               className="primary-button"
               type="button"
               onClick={() =>
-                openSection('imports')
+                openSection(
+                  'imports',
+                )
               }
             >
               Importar relatório
@@ -474,32 +746,71 @@ function App() {
           </div>
         </header>
 
-        {activeSection === 'overview' && (
+        {activeSection ===
+          'overview' && (
           <OverviewContent
-            onOpenSection={openSection}
+            onOpenSection={
+              openSection
+            }
           />
         )}
 
-        {activeSection === 'imports' && (
+        {activeSection ===
+          'imports' && (
           <ImportsContent
-            selectedFiles={selectedFiles}
-            analyzedFiles={analyzedFiles}
-            isSelectingFiles={isSelectingFiles}
-            isAnalyzingFiles={isAnalyzingFiles}
-            error={importError}
-            onSelectFiles={selectImportFiles}
-            onAnalyzeFiles={analyzeSelectedFiles}
-            onRemoveFile={removeSelectedFile}
-            onClearFiles={clearSelectedFiles}
+            selectedFiles={
+              selectedFiles
+            }
+            analyzedFiles={
+              analyzedFiles
+            }
+            processedReports={
+              processedReports
+            }
+            isSelectingFiles={
+              isSelectingFiles
+            }
+            isAnalyzingFiles={
+              isAnalyzingFiles
+            }
+            isProcessingReports={
+              isProcessingReports
+            }
+            error={
+              importError
+            }
+            processingError={
+              processingError
+            }
+            onSelectFiles={
+              selectImportFiles
+            }
+            onAnalyzeFiles={
+              analyzeSelectedFiles
+            }
+            onProcessReports={
+              processShopeeReports
+            }
+            onRemoveFile={
+              removeSelectedFile
+            }
+            onClearFiles={
+              clearSelectedFiles
+            }
           />
         )}
 
-        {activeSection !== 'overview' &&
-          activeSection !== 'imports' && (
+        {activeSection !==
+          'overview' &&
+          activeSection !==
+            'imports' && (
             <SectionPlaceholder
-              activeSection={activeSection}
+              activeSection={
+                activeSection
+              }
               title={
-                activeNavigationItem?.label ??
+                activeNavigationItem
+                  ?.label ??
                 'Módulo'
               }
             />
@@ -510,7 +821,8 @@ function App() {
 }
 
 interface OverviewContentProps {
-  onOpenSection: (section: SectionId) => void;
+  onOpenSection:
+    (section: SectionId) => void;
 }
 
 function OverviewContent({
@@ -519,33 +831,35 @@ function OverviewContent({
   return (
     <div className="dashboard-content">
       <section className="metrics-grid">
-        {metricCards.map((metric) => (
-          <article
-            className="metric-card"
-            key={metric.title}
-          >
-            <div className="metric-card-header">
-              <span>
-                {metric.title}
+        {metricCards.map(
+          (metric) => (
+            <article
+              className="metric-card"
+              key={metric.title}
+            >
+              <div className="metric-card-header">
+                <span>
+                  {metric.title}
+                </span>
+
+                <span
+                  className={
+                    `metric-status ` +
+                    `metric-status-${metric.status}`
+                  }
+                />
+              </div>
+
+              <strong className="metric-value">
+                {metric.value}
+              </strong>
+
+              <span className="metric-description">
+                {metric.description}
               </span>
-
-              <span
-                className={
-                  `metric-status ` +
-                  `metric-status-${metric.status}`
-                }
-              />
-            </div>
-
-            <strong className="metric-value">
-              {metric.value}
-            </strong>
-
-            <span className="metric-description">
-              {metric.description}
-            </span>
-          </article>
-        ))}
+            </article>
+          ),
+        )}
       </section>
 
       <section className="dashboard-grid">
@@ -565,7 +879,9 @@ function OverviewContent({
               className="text-button"
               type="button"
               onClick={() =>
-                onOpenSection('ads')
+                onOpenSection(
+                  'ads',
+                )
               }
             >
               Ver anúncios
@@ -586,16 +902,19 @@ function OverviewContent({
             </strong>
 
             <p>
-              Importe um relatório da Shopee
-              para visualizar a evolução do
-              investimento, receita e retorno.
+              Importe um relatório da
+              Shopee para visualizar a
+              evolução do investimento,
+              receita e retorno.
             </p>
 
             <button
               className="primary-button"
               type="button"
               onClick={() =>
-                onOpenSection('imports')
+                onOpenSection(
+                  'imports',
+                )
               }
             >
               Fazer primeira importação
@@ -630,9 +949,9 @@ function OverviewContent({
             </strong>
 
             <p>
-              Os alertas serão criados quando
-              o sistema identificar desperdícios,
-              quedas ou riscos.
+              Os alertas serão criados
+              quando o sistema identificar
+              desperdícios, quedas ou riscos.
             </p>
           </div>
         </article>
@@ -647,7 +966,8 @@ function OverviewContent({
               </span>
 
               <h2>
-                Configure sua primeira análise
+                Configure sua primeira
+                análise
               </h2>
             </div>
           </div>
@@ -657,7 +977,9 @@ function OverviewContent({
               className="step-item"
               type="button"
               onClick={() =>
-                onOpenSection('imports')
+                onOpenSection(
+                  'imports',
+                )
               }
             >
               <span className="step-number">
@@ -670,8 +992,9 @@ function OverviewContent({
                 </strong>
 
                 <span>
-                  Adicione os dados de anúncios
-                  e vendas da Shopee.
+                  Adicione os dados de
+                  anúncios e vendas da
+                  Shopee.
                 </span>
               </span>
 
@@ -684,7 +1007,9 @@ function OverviewContent({
               className="step-item"
               type="button"
               onClick={() =>
-                onOpenSection('products')
+                onOpenSection(
+                  'products',
+                )
               }
             >
               <span className="step-number">
@@ -697,8 +1022,9 @@ function OverviewContent({
                 </strong>
 
                 <span>
-                  Informe custo dos produtos,
-                  taxas e despesas.
+                  Informe custo dos
+                  produtos, taxas e
+                  despesas.
                 </span>
               </span>
 
@@ -711,7 +1037,9 @@ function OverviewContent({
               className="step-item"
               type="button"
               onClick={() =>
-                onOpenSection('ai')
+                onOpenSection(
+                  'ai',
+                )
               }
             >
               <span className="step-number">
@@ -724,8 +1052,8 @@ function OverviewContent({
                 </strong>
 
                 <span>
-                  Receba uma análise crítica
-                  da operação.
+                  Receba uma análise
+                  crítica da operação.
                 </span>
               </span>
 
@@ -746,14 +1074,16 @@ function OverviewContent({
           </span>
 
           <h2>
-            Transforme métricas em decisões
+            Transforme métricas em
+            decisões
           </h2>
 
           <p>
-            A inteligência artificial mostrará
-            problemas, oportunidades e ações
-            prioritárias com base nos indicadores
-            da operação.
+            A inteligência artificial
+            mostrará problemas,
+            oportunidades e ações
+            prioritárias com base nos
+            indicadores da operação.
           </p>
 
           <button
@@ -772,69 +1102,165 @@ function OverviewContent({
 }
 
 interface ImportsContentProps {
-  selectedFiles: SelectedImportFile[];
-  analyzedFiles: ImportFileAnalysis[];
-  isSelectingFiles: boolean;
-  isAnalyzingFiles: boolean;
-  error: string | null;
-  onSelectFiles: () => Promise<void>;
-  onAnalyzeFiles: () => Promise<void>;
-  onRemoveFile: (filePath: string) => void;
-  onClearFiles: () => void;
+  selectedFiles:
+    SelectedImportFile[];
+
+  analyzedFiles:
+    ImportFileAnalysis[];
+
+  processedReports:
+    ProcessedShopeeReport[];
+
+  isSelectingFiles:
+    boolean;
+
+  isAnalyzingFiles:
+    boolean;
+
+  isProcessingReports:
+    boolean;
+
+  error:
+    string | null;
+
+  processingError:
+    string | null;
+
+  onSelectFiles:
+    () => Promise<void>;
+
+  onAnalyzeFiles:
+    () => Promise<void>;
+
+  onProcessReports:
+    () => Promise<void>;
+
+  onRemoveFile:
+    (filePath: string) => void;
+
+  onClearFiles:
+    () => void;
 }
 
 function ImportsContent({
   selectedFiles,
   analyzedFiles,
+  processedReports,
   isSelectingFiles,
   isAnalyzingFiles,
+  isProcessingReports,
   error,
+  processingError,
   onSelectFiles,
   onAnalyzeFiles,
+  onProcessReports,
   onRemoveFile,
   onClearFiles,
 }: ImportsContentProps) {
-  const successfulFiles = analyzedFiles.filter(
-    (analysis) =>
-      analysis.status === 'ready',
-  );
+  const successfulFiles =
+    analyzedFiles.filter(
+      (analysis) =>
+        analysis.status ===
+        'ready',
+    );
 
-  const filesWithError = analyzedFiles.filter(
-    (analysis) =>
-      analysis.status === 'error',
-  );
+  const filesWithError =
+    analyzedFiles.filter(
+      (analysis) =>
+        analysis.status ===
+        'error',
+    );
 
   const allAnalyzedSheets =
     successfulFiles.flatMap(
-      (analysis) => analysis.sheets,
+      (analysis) =>
+        analysis.sheets,
     );
 
   const identifiedSheets =
     allAnalyzedSheets.filter(
       (sheet) =>
-        sheet.identification.reportType !==
+        sheet.identification
+          .reportType !==
         'unknown',
     );
 
   const unidentifiedSheets =
     allAnalyzedSheets.filter(
       (sheet) =>
-        sheet.identification.reportType ===
+        sheet.identification
+          .reportType ===
         'unknown',
     );
 
-  const totalSheets = allAnalyzedSheets.length;
+  const totalSheets =
+    allAnalyzedSheets.length;
 
-  const totalDataRows = successfulFiles.reduce(
-    (fileTotal, analysis) =>
-      fileTotal +
-      analysis.sheets.reduce(
-        (sheetTotal, sheet) =>
-          sheetTotal + sheet.dataRowCount,
-        0,
-      ),
-    0,
-  );
+  const totalDataRows =
+    successfulFiles.reduce(
+      (
+        fileTotal,
+        analysis,
+      ) =>
+        fileTotal +
+        analysis.sheets.reduce(
+          (
+            sheetTotal,
+            sheet,
+          ) =>
+            sheetTotal +
+            sheet.dataRowCount,
+          0,
+        ),
+      0,
+    );
+
+  const processedSummary =
+    processedReports.reduce(
+      (
+        currentSummary,
+        report,
+      ) => ({
+        totalRows:
+          currentSummary.totalRows +
+          report.result.summary
+            .totalRows,
+
+        parsedRows:
+          currentSummary.parsedRows +
+          report.result.summary
+            .parsedRows,
+
+        invalidRows:
+          currentSummary.invalidRows +
+          report.result.summary
+            .invalidRows,
+
+        inflow:
+          currentSummary.inflow +
+          report.result.summary
+            .inflow,
+
+        outflow:
+          currentSummary.outflow +
+          report.result.summary
+            .outflow,
+
+        netMovement:
+          currentSummary.netMovement +
+          report.result.summary
+            .netMovement,
+      }),
+
+      {
+        totalRows: 0,
+        parsedRows: 0,
+        invalidRows: 0,
+        inflow: 0,
+        outflow: 0,
+        netMovement: 0,
+      },
+    );
 
   return (
     <div className="dashboard-content">
@@ -853,7 +1279,8 @@ function ImportsContent({
           </strong>
 
           <span className="metric-description">
-            Relatórios aguardando processamento
+            Relatórios adicionados
+            para análise
           </span>
         </article>
 
@@ -865,7 +1292,8 @@ function ImportsContent({
 
             <span
               className={
-                successfulFiles.length > 0
+                successfulFiles.length >
+                0
                   ? 'metric-status metric-status-positive'
                   : 'metric-status metric-status-neutral'
               }
@@ -877,7 +1305,8 @@ function ImportsContent({
           </strong>
 
           <span className="metric-description">
-            Arquivos lidos corretamente
+            Arquivos lidos
+            corretamente
           </span>
         </article>
 
@@ -889,7 +1318,8 @@ function ImportsContent({
 
             <span
               className={
-                identifiedSheets.length > 0
+                identifiedSheets.length >
+                0
                   ? 'metric-status metric-status-positive'
                   : 'metric-status metric-status-neutral'
               }
@@ -901,7 +1331,8 @@ function ImportsContent({
           </strong>
 
           <span className="metric-description">
-            Tipos de relatório reconhecidos
+            Tipos de relatório
+            reconhecidos
           </span>
         </article>
 
@@ -913,8 +1344,10 @@ function ImportsContent({
 
             <span
               className={
-                filesWithError.length > 0 ||
-                unidentifiedSheets.length > 0
+                filesWithError.length >
+                  0 ||
+                unidentifiedSheets.length >
+                  0
                   ? 'metric-status metric-status-warning'
                   : 'metric-status metric-status-neutral'
               }
@@ -928,7 +1361,8 @@ function ImportsContent({
           </strong>
 
           <span className="metric-description">
-            Desconsiderando os cabeçalhos
+            Desconsiderando os
+            cabeçalhos
           </span>
         </article>
       </section>
@@ -946,37 +1380,45 @@ function ImportsContent({
               </h2>
             </div>
 
-            {selectedFiles.length > 0 && (
+            {selectedFiles.length >
+              0 && (
               <button
                 className="text-button"
                 type="button"
-                onClick={onClearFiles}
+                onClick={
+                  onClearFiles
+                }
               >
                 Limpar lista
               </button>
             )}
           </div>
 
-          {selectedFiles.length === 0 ? (
+          {selectedFiles.length ===
+          0 ? (
             <div className="empty-chart">
               <div className="placeholder-icon">
                 XLS
               </div>
 
               <strong>
-                Nenhum arquivo selecionado
+                Nenhum arquivo
+                selecionado
               </strong>
 
               <p>
-                Selecione relatórios em XLSX,
-                XLS ou CSV exportados do
+                Selecione relatórios
+                em XLSX, XLS ou CSV
+                exportados do
                 marketplace.
               </p>
 
               <button
                 className="primary-button"
                 type="button"
-                disabled={isSelectingFiles}
+                disabled={
+                  isSelectingFiles
+                }
                 onClick={() => {
                   void onSelectFiles();
                 }}
@@ -988,81 +1430,99 @@ function ImportsContent({
             </div>
           ) : (
             <div className="steps-list">
-              {selectedFiles.map((file) => {
-                const analysis =
-                  analyzedFiles.find(
-                    (item) =>
-                      item.file.path === file.path,
-                  );
+              {selectedFiles.map(
+                (file) => {
+                  const analysis =
+                    analyzedFiles.find(
+                      (item) =>
+                        item.file.path ===
+                        file.path,
+                    );
 
-                const primaryIdentification =
-                  analysis?.sheets.find(
-                    (sheet) =>
-                      sheet.identification
-                        .reportType !== 'unknown',
-                  )?.identification;
+                  const identification =
+                    analysis?.sheets.find(
+                      (sheet) =>
+                        sheet
+                          .identification
+                          .reportType !==
+                        'unknown',
+                    )?.identification;
 
-                return (
-                  <div
-                    className="step-item"
-                    key={file.path}
-                    title={file.path}
-                  >
-                    <span className="step-number">
-                      {file.extension
-                        .toUpperCase()
-                        .slice(0, 4) || 'ARQ'}
-                    </span>
-
-                    <span className="step-information">
-                      <strong>
-                        {file.name}
-                      </strong>
-
-                      <span>
-                        {formatFileSize(file.size)}
-                        {' · '}
-                        {file.extension.toUpperCase()}
-
-                        {analysis?.status ===
-                          'ready' &&
-                          ` · ${analysis.sheetCount} aba(s)`}
-
-                        {analysis?.status ===
-                          'error' &&
-                          ' · Erro na leitura'}
+                  return (
+                    <div
+                      className="step-item"
+                      key={file.path}
+                      title={file.path}
+                    >
+                      <span className="step-number">
+                        {file.extension
+                          .toUpperCase()
+                          .slice(
+                            0,
+                            4,
+                          ) ||
+                          'ARQ'}
                       </span>
 
-                      {primaryIdentification && (
-                        <span>
-                          {primaryIdentification.label}
-                          {' · '}
-                          Confiança:{' '}
-                          {formatConfidence(
-                            primaryIdentification
-                              .confidence,
-                          )}
-                        </span>
-                      )}
-                    </span>
+                      <span className="step-information">
+                        <strong>
+                          {file.name}
+                        </strong>
 
-                    <button
-                      className="text-button"
-                      type="button"
-                      onClick={() =>
-                        onRemoveFile(file.path)
-                      }
-                    >
-                      Remover
-                    </button>
-                  </div>
-                );
-              })}
+                        <span>
+                          {formatFileSize(
+                            file.size,
+                          )}
+                          {' · '}
+                          {file.extension.toUpperCase()}
+
+                          {analysis
+                            ?.status ===
+                            'ready' &&
+                            ` · ${analysis.sheetCount} aba(s)`}
+
+                          {analysis
+                            ?.status ===
+                            'error' &&
+                            ' · Erro na leitura'}
+                        </span>
+
+                        {identification && (
+                          <span>
+                            {
+                              identification.label
+                            }
+                            {' · '}
+                            Confiança:{' '}
+                            {formatConfidence(
+                              identification.confidence,
+                            )}
+                          </span>
+                        )}
+                      </span>
+
+                      <button
+                        className="text-button"
+                        type="button"
+                        onClick={() =>
+                          onRemoveFile(
+                            file.path,
+                          )
+                        }
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  );
+                },
+              )}
 
               <button
                 className="secondary-button"
                 type="button"
-                disabled={isSelectingFiles}
+                disabled={
+                  isSelectingFiles
+                }
                 onClick={() => {
                   void onSelectFiles();
                 }}
@@ -1077,7 +1537,8 @@ function ImportsContent({
                 type="button"
                 disabled={
                   isAnalyzingFiles ||
-                  selectedFiles.length === 0
+                  selectedFiles.length ===
+                    0
                 }
                 onClick={() => {
                   void onAnalyzeFiles();
@@ -1087,6 +1548,24 @@ function ImportsContent({
                   ? 'Analisando planilhas...'
                   : 'Analisar arquivos selecionados'}
               </button>
+
+              {identifiedSheets.length >
+                0 && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  disabled={
+                    isProcessingReports
+                  }
+                  onClick={() => {
+                    void onProcessReports();
+                  }}
+                >
+                  {isProcessingReports
+                    ? 'Processando transações...'
+                    : 'Processar transações reconhecidas'}
+                </button>
+              )}
             </div>
           )}
 
@@ -1099,6 +1578,16 @@ function ImportsContent({
               {error}
             </div>
           )}
+
+          {processingError && (
+            <div
+              className="development-label"
+              role="alert"
+              aria-live="polite"
+            >
+              {processingError}
+            </div>
+          )}
         </article>
 
         <article className="panel alerts-panel">
@@ -1109,12 +1598,15 @@ function ImportsContent({
               </span>
 
               <h2>
-                Preparação da importação
+                Preparação da
+                importação
               </h2>
             </div>
 
             <span className="alert-count">
-              {identifiedSheets.length}
+              {
+                processedReports.length
+              }
             </span>
           </div>
 
@@ -1130,12 +1622,14 @@ function ImportsContent({
                 </strong>
 
                 <span>
-                  Relatórios XLSX, XLS ou CSV.
+                  Relatórios XLSX,
+                  XLS ou CSV.
                 </span>
               </span>
 
               <span className="step-arrow">
-                {selectedFiles.length > 0
+                {selectedFiles.length >
+                0
                   ? '✓'
                   : '—'}
               </span>
@@ -1152,12 +1646,14 @@ function ImportsContent({
                 </strong>
 
                 <span>
-                  Identificar abas, linhas e colunas.
+                  Identificar abas,
+                  linhas e colunas.
                 </span>
               </span>
 
               <span className="step-arrow">
-                {successfulFiles.length > 0
+                {successfulFiles.length >
+                0
                   ? '✓'
                   : '—'}
               </span>
@@ -1174,14 +1670,16 @@ function ImportsContent({
                 </strong>
 
                 <span>
-                  {identifiedSheets.length > 0
+                  {identifiedSheets.length >
+                  0
                     ? `${identifiedSheets.length} relatório(s) reconhecido(s).`
                     : 'Nenhum relatório reconhecido.'}
                 </span>
               </span>
 
               <span className="step-arrow">
-                {identifiedSheets.length > 0
+                {identifiedSheets.length >
+                0
                   ? '✓'
                   : '—'}
               </span>
@@ -1194,11 +1692,38 @@ function ImportsContent({
 
               <span className="step-information">
                 <strong>
+                  Processar transações
+                </strong>
+
+                <span>
+                  {processedReports.length >
+                  0
+                    ? `${processedSummary.parsedRows.toLocaleString('pt-BR')} linha(s) processada(s).`
+                    : 'Aguardando processamento.'}
+                </span>
+              </span>
+
+              <span className="step-arrow">
+                {processedReports.length >
+                0
+                  ? '✓'
+                  : '—'}
+              </span>
+            </div>
+
+            <div className="step-item">
+              <span className="step-number">
+                5
+              </span>
+
+              <span className="step-information">
+                <strong>
                   Salvar no projeto
                 </strong>
 
                 <span>
-                  Banco de dados ainda não configurado.
+                  Banco de dados ainda
+                  não configurado.
                 </span>
               </span>
 
@@ -1210,7 +1735,284 @@ function ImportsContent({
         </article>
       </section>
 
-      {analyzedFiles.length > 0 && (
+      {processedReports.length >
+        0 && (
+        <>
+          <section className="metrics-grid">
+            <article className="metric-card">
+              <div className="metric-card-header">
+                <span>
+                  Transações processadas
+                </span>
+
+                <span className="metric-status metric-status-positive" />
+              </div>
+
+              <strong className="metric-value">
+                {processedSummary.parsedRows.toLocaleString(
+                  'pt-BR',
+                )}
+              </strong>
+
+              <span className="metric-description">
+                De{' '}
+                {processedSummary.totalRows.toLocaleString(
+                  'pt-BR',
+                )}{' '}
+                linha(s) encontradas
+              </span>
+            </article>
+
+            <article className="metric-card">
+              <div className="metric-card-header">
+                <span>
+                  Entradas
+                </span>
+
+                <span className="metric-status metric-status-positive" />
+              </div>
+
+              <strong className="metric-value">
+                {formatCurrency(
+                  processedSummary.inflow,
+                )}
+              </strong>
+
+              <span className="metric-description">
+                Movimentações
+                classificadas como entrada
+              </span>
+            </article>
+
+            <article className="metric-card">
+              <div className="metric-card-header">
+                <span>
+                  Saídas
+                </span>
+
+                <span className="metric-status metric-status-warning" />
+              </div>
+
+              <strong className="metric-value">
+                {formatCurrency(
+                  processedSummary.outflow,
+                )}
+              </strong>
+
+              <span className="metric-description">
+                Movimentações
+                classificadas como saída
+              </span>
+            </article>
+
+            <article className="metric-card">
+              <div className="metric-card-header">
+                <span>
+                  Movimento líquido
+                </span>
+
+                <span
+                  className={
+                    processedSummary.netMovement >=
+                    0
+                      ? 'metric-status metric-status-positive'
+                      : 'metric-status metric-status-warning'
+                  }
+                />
+              </div>
+
+              <strong className="metric-value">
+                {formatCurrency(
+                  processedSummary.netMovement,
+                )}
+              </strong>
+
+              <span className="metric-description">
+                Entradas menos saídas
+              </span>
+            </article>
+          </section>
+
+          <section className="dashboard-grid">
+            <article className="panel performance-panel">
+              <div className="panel-header">
+                <div>
+                  <span className="panel-eyebrow">
+                    Resultado financeiro
+                  </span>
+
+                  <h2>
+                    Resumo das transações
+                  </h2>
+                </div>
+
+                <span className="alert-count">
+                  {
+                    processedReports.length
+                  }
+                </span>
+              </div>
+
+              <div className="steps-list">
+                {processedReports.map(
+                  (report) => (
+                    <div
+                      className="step-item"
+                      key={report.key}
+                    >
+                      <span className="step-number">
+                        OK
+                      </span>
+
+                      <span className="step-information">
+                        <strong>
+                          {
+                            report.fileName
+                          }
+                        </strong>
+
+                        <span>
+                          Aba:{' '}
+                          {
+                            report.sheetName
+                          }
+                        </span>
+
+                        <span>
+                          Processadas:{' '}
+                          {report.result.summary.parsedRows.toLocaleString(
+                            'pt-BR',
+                          )}
+                          {' · '}
+                          Inválidas:{' '}
+                          {report.result.summary.invalidRows.toLocaleString(
+                            'pt-BR',
+                          )}
+                        </span>
+
+                        <span>
+                          Entradas:{' '}
+                          {formatCurrency(
+                            report.result.summary.inflow,
+                          )}
+                          {' · '}
+                          Saídas:{' '}
+                          {formatCurrency(
+                            report.result.summary.outflow,
+                          )}
+                        </span>
+
+                        <span>
+                          Movimento líquido:{' '}
+                          {formatCurrency(
+                            report.result.summary.netMovement,
+                          )}
+                        </span>
+
+                        <span>
+                          Saldo após a última
+                          transação lida:{' '}
+                          {formatCurrency(
+                            report.result.summary.endingBalance,
+                          )}
+                        </span>
+                      </span>
+
+                      <span className="step-arrow">
+                        ✓
+                      </span>
+                    </div>
+                  ),
+                )}
+              </div>
+            </article>
+
+            <article className="panel alerts-panel">
+              <div className="panel-header">
+                <div>
+                  <span className="panel-eyebrow">
+                    Validação
+                  </span>
+
+                  <h2>
+                    Qualidade dos dados
+                  </h2>
+                </div>
+              </div>
+
+              <div className="steps-list">
+                <div className="step-item">
+                  <span className="step-number">
+                    OK
+                  </span>
+
+                  <span className="step-information">
+                    <strong>
+                      Linhas processadas
+                    </strong>
+
+                    <span>
+                      {processedSummary.parsedRows.toLocaleString(
+                        'pt-BR',
+                      )}{' '}
+                      registro(s) convertido(s).
+                    </span>
+                  </span>
+                </div>
+
+                <div className="step-item">
+                  <span className="step-number">
+                    !
+                  </span>
+
+                  <span className="step-information">
+                    <strong>
+                      Linhas inválidas
+                    </strong>
+
+                    <span>
+                      {processedSummary.invalidRows.toLocaleString(
+                        'pt-BR',
+                      )}{' '}
+                      linha(s) não puderam
+                      ser convertidas.
+                    </span>
+                  </span>
+
+                  <span className="step-arrow">
+                    {processedSummary.invalidRows ===
+                    0
+                      ? '✓'
+                      : '!'}
+                  </span>
+                </div>
+
+                <div className="step-item">
+                  <span className="step-number">
+                    ARQ
+                  </span>
+
+                  <span className="step-information">
+                    <strong>
+                      Relatórios processados
+                    </strong>
+
+                    <span>
+                      {
+                        processedReports.length
+                      }{' '}
+                      relatório(s) convertido(s).
+                    </span>
+                  </span>
+                </div>
+              </div>
+            </article>
+          </section>
+        </>
+      )}
+
+      {analyzedFiles.length >
+        0 && (
         <section className="dashboard-grid">
           <article className="panel performance-panel">
             <div className="panel-header">
@@ -1225,42 +2027,54 @@ function ImportsContent({
               </div>
 
               <span className="alert-count">
-                {analyzedFiles.length}
+                {
+                  analyzedFiles.length
+                }
               </span>
             </div>
 
             <div className="steps-list">
-              {analyzedFiles.map((analysis) => (
-                <div
-                  className="step-item"
-                  key={analysis.file.path}
-                >
-                  <span className="step-number">
-                    {analysis.status === 'ready'
-                      ? 'OK'
-                      : '!'}
-                  </span>
-
-                  <span className="step-information">
-                    <strong>
-                      {analysis.file.name}
-                    </strong>
-
-                    <span>
-                      {analysis.status === 'ready'
-                        ? `${analysis.sheetCount} aba(s) identificada(s)`
-                        : analysis.error ??
-                          'Erro desconhecido'}
+              {analyzedFiles.map(
+                (analysis) => (
+                  <div
+                    className="step-item"
+                    key={
+                      analysis.file.path
+                    }
+                  >
+                    <span className="step-number">
+                      {analysis.status ===
+                      'ready'
+                        ? 'OK'
+                        : '!'}
                     </span>
-                  </span>
 
-                  <span className="step-arrow">
-                    {analysis.status === 'ready'
-                      ? '✓'
-                      : '×'}
-                  </span>
-                </div>
-              ))}
+                    <span className="step-information">
+                      <strong>
+                        {
+                          analysis.file
+                            .name
+                        }
+                      </strong>
+
+                      <span>
+                        {analysis.status ===
+                        'ready'
+                          ? `${analysis.sheetCount} aba(s) identificada(s)`
+                          : analysis.error ??
+                            'Erro desconhecido'}
+                      </span>
+                    </span>
+
+                    <span className="step-arrow">
+                      {analysis.status ===
+                      'ready'
+                        ? '✓'
+                        : '×'}
+                    </span>
+                  </div>
+                ),
+              )}
             </div>
           </article>
 
@@ -1289,7 +2103,9 @@ function ImportsContent({
                   </strong>
 
                   <span>
-                    {successfulFiles.length}{' '}
+                    {
+                      successfulFiles.length
+                    }{' '}
                     arquivo(s) processado(s)
                     corretamente.
                   </span>
@@ -1307,7 +2123,9 @@ function ImportsContent({
                   </strong>
 
                   <span>
-                    {identifiedSheets.length}{' '}
+                    {
+                      identifiedSheets.length
+                    }{' '}
                     tipo(s) identificado(s).
                   </span>
                 </span>
@@ -1324,8 +2142,11 @@ function ImportsContent({
                   </strong>
 
                   <span>
-                    {unidentifiedSheets.length}{' '}
-                    aba(s) ainda sem classificação.
+                    {
+                      unidentifiedSheets.length
+                    }{' '}
+                    aba(s) ainda sem
+                    classificação.
                   </span>
                 </span>
               </div>
@@ -1341,8 +2162,11 @@ function ImportsContent({
                   </strong>
 
                   <span>
-                    {filesWithError.length}{' '}
-                    arquivo(s) não puderam ser lidos.
+                    {
+                      filesWithError.length
+                    }{' '}
+                    arquivo(s) não puderam
+                    ser lidos.
                   </span>
                 </span>
               </div>
@@ -1351,94 +2175,114 @@ function ImportsContent({
         </section>
       )}
 
-      {successfulFiles.map((analysis) => (
-        <section
-          className="panel"
-          key={analysis.file.path}
-        >
-          <div className="panel-header">
-            <div>
-              <span className="panel-eyebrow">
-                Arquivo analisado
-              </span>
+      {successfulFiles.map(
+        (analysis) => (
+          <section
+            className="panel"
+            key={
+              analysis.file.path
+            }
+          >
+            <div className="panel-header">
+              <div>
+                <span className="panel-eyebrow">
+                  Arquivo analisado
+                </span>
 
-              <h2>
-                {analysis.file.name}
-              </h2>
+                <h2>
+                  {
+                    analysis.file
+                      .name
+                  }
+                </h2>
+              </div>
+
+              <span className="alert-count">
+                {
+                  analysis.sheetCount
+                }
+              </span>
             </div>
 
-            <span className="alert-count">
-              {analysis.sheetCount}
-            </span>
-          </div>
+            <div className="steps-list">
+              {analysis.sheets.map(
+                (sheet) => {
+                  const isIdentified =
+                    sheet
+                      .identification
+                      .reportType !==
+                    'unknown';
 
-          <div className="steps-list">
-            {analysis.sheets.map((sheet) => {
-              const isIdentified =
-                sheet.identification.reportType !==
-                'unknown';
+                  return (
+                    <div
+                      className="step-item"
+                      key={
+                        `${analysis.file.path}-` +
+                        `${sheet.name}`
+                      }
+                    >
+                      <span className="step-number">
+                        {isIdentified
+                          ? 'ID'
+                          : 'ABA'}
+                      </span>
 
-              return (
-                <div
-                  className="step-item"
-                  key={
-                    `${analysis.file.path}-` +
-                    `${sheet.name}`
-                  }
-                >
-                  <span className="step-number">
-                    {isIdentified
-                      ? 'ID'
-                      : 'ABA'}
-                  </span>
+                      <span className="step-information">
+                        <strong>
+                          {sheet.name}
+                        </strong>
 
-                  <span className="step-information">
-                    <strong>
-                      {sheet.name}
-                    </strong>
+                        <span>
+                          {sheet.dataRowCount.toLocaleString(
+                            'pt-BR',
+                          )}{' '}
+                          linha(s) de dados
+                          {' · '}
+                          {
+                            sheet.columnCount
+                          }{' '}
+                          coluna(s)
+                        </span>
 
-                    <span>
-                      {sheet.dataRowCount.toLocaleString(
-                        'pt-BR',
-                      )}{' '}
-                      linha(s) de dados
-                      {' · '}
-                      {sheet.columnCount}{' '}
-                      coluna(s)
-                    </span>
+                        <span>
+                          Identificação:{' '}
+                          {
+                            sheet
+                              .identification
+                              .label
+                          }
+                        </span>
 
-                    <span>
-                      Identificação:{' '}
-                      {sheet.identification.label}
-                    </span>
+                        <span>
+                          Confiança:{' '}
+                          {formatConfidence(
+                            sheet
+                              .identification
+                              .confidence,
+                          )}
+                        </span>
 
-                    <span>
-                      Confiança:{' '}
-                      {formatConfidence(
-                        sheet.identification
-                          .confidence,
-                      )}
-                    </span>
+                        <span>
+                          Cabeçalhos:{' '}
+                          {getVisibleHeaders(
+                            sheet.headers,
+                          )}
+                        </span>
+                      </span>
 
-                    <span>
-                      Cabeçalhos:{' '}
-                      {getVisibleHeaders(
-                        sheet.headers,
-                      )}
-                    </span>
-                  </span>
-
-                  <span className="step-arrow">
-                    {isIdentified
-                      ? '✓'
-                      : '?'}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+                      <span className="step-arrow">
+                        {isIdentified
+                          ? '✓'
+                          : '?'}
+                      </span>
+                    </div>
+                  );
+                },
+              )}
+            </div>
+          </section>
+        ),
+      )}
 
       {totalSheets > 0 && (
         <section className="panel">
@@ -1470,8 +2314,11 @@ function ImportsContent({
                 </strong>
 
                 <span>
-                  {identifiedSheets.length} de{' '}
-                  {totalSheets} aba(s) reconhecida(s)
+                  {
+                    identifiedSheets.length
+                  }{' '}
+                  de {totalSheets} aba(s)
+                  reconhecida(s)
                   automaticamente.
                 </span>
               </span>
@@ -1491,8 +2338,11 @@ function ImportsContent({
 }
 
 interface SectionPlaceholderProps {
-  activeSection: SectionId;
-  title: string;
+  activeSection:
+    SectionId;
+
+  title:
+    string;
 }
 
 function SectionPlaceholder({
@@ -1500,7 +2350,10 @@ function SectionPlaceholder({
   title,
 }: SectionPlaceholderProps) {
   const content: Record<
-    Exclude<SectionId, 'overview'>,
+    Exclude<
+      SectionId,
+      'overview'
+    >,
     {
       abbreviation: string;
       message: string;
@@ -1543,7 +2396,10 @@ function SectionPlaceholder({
     },
   };
 
-  if (activeSection === 'overview') {
+  if (
+    activeSection ===
+    'overview'
+  ) {
     return null;
   }
 
@@ -1553,7 +2409,9 @@ function SectionPlaceholder({
   return (
     <section className="section-placeholder">
       <div className="placeholder-icon">
-        {sectionContent.abbreviation}
+        {
+          sectionContent.abbreviation
+        }
       </div>
 
       <span className="panel-eyebrow">
