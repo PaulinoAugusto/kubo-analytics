@@ -1,5 +1,9 @@
 import { useState } from 'react';
 
+import type {
+  SelectedImportFile,
+} from './shared/imports';
+
 type SectionId =
   | 'overview'
   | 'imports'
@@ -112,23 +116,117 @@ const sectionDescriptions: Record<SectionId, string> = {
     'Gerencie projetos, marketplaces, custos, integrações e preferências.',
 };
 
+function formatFileSize(sizeInBytes: number): string {
+  if (sizeInBytes < 1024) {
+    return `${sizeInBytes} bytes`;
+  }
+
+  const sizeInKilobytes = sizeInBytes / 1024;
+
+  if (sizeInKilobytes < 1024) {
+    return `${sizeInKilobytes.toFixed(1)} KB`;
+  }
+
+  const sizeInMegabytes = sizeInKilobytes / 1024;
+
+  return `${sizeInMegabytes.toFixed(2)} MB`;
+}
+
 function App() {
   const [activeSection, setActiveSection] =
     useState<SectionId>('overview');
+
+  const [selectedFiles, setSelectedFiles] =
+    useState<SelectedImportFile[]>([]);
+
+  const [isSelectingFiles, setIsSelectingFiles] =
+    useState(false);
+
+  const [importError, setImportError] =
+    useState<string | null>(null);
 
   const activeNavigationItem = navigationItems.find(
     (item) => item.id === activeSection,
   );
 
-  const formattedDate = new Intl.DateTimeFormat('pt-BR', {
-    weekday: 'long',
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date());
+  const formattedDate = new Intl.DateTimeFormat(
+    'pt-BR',
+    {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    },
+  ).format(new Date());
 
   function openSection(section: SectionId) {
     setActiveSection(section);
+  }
+
+  async function selectImportFiles() {
+    setIsSelectingFiles(true);
+    setImportError(null);
+
+    try {
+      const result =
+        await window.kuboAPI.selectImportFiles();
+
+      if (result.error) {
+        setImportError(result.error);
+        return;
+      }
+
+      if (result.canceled) {
+        return;
+      }
+
+      setSelectedFiles((currentFiles) => {
+        const filesByPath = new Map<
+          string,
+          SelectedImportFile
+        >();
+
+        currentFiles.forEach((file) => {
+          filesByPath.set(
+            file.path.toLowerCase(),
+            file,
+          );
+        });
+
+        result.files.forEach((file) => {
+          filesByPath.set(
+            file.path.toLowerCase(),
+            file,
+          );
+        });
+
+        return Array.from(filesByPath.values());
+      });
+    } catch (error) {
+      console.error(
+        'Erro ao abrir o seletor de arquivos:',
+        error,
+      );
+
+      setImportError(
+        'Não foi possível abrir o seletor de arquivos.',
+      );
+    } finally {
+      setIsSelectingFiles(false);
+    }
+  }
+
+  function removeSelectedFile(filePath: string) {
+    setSelectedFiles((currentFiles) =>
+      currentFiles.filter(
+        (file) => file.path !== filePath,
+      ),
+    );
+  }
+
+  function clearSelectedFiles() {
+    setSelectedFiles([]);
+    setImportError(null);
   }
 
   return (
@@ -153,13 +251,17 @@ function App() {
             type="button"
             title="Selecionar projeto"
           >
-            <span className="project-avatar">KS</span>
+            <span className="project-avatar">
+              KS
+            </span>
 
             <span className="project-name">
               Kubo Store
             </span>
 
-            <span className="project-arrow">⌄</span>
+            <span className="project-arrow">
+              ⌄
+            </span>
           </button>
         </div>
 
@@ -171,45 +273,53 @@ function App() {
             Análises
           </span>
 
-          {navigationItems.slice(0, 7).map((item) => (
-            <button
-              className={
-                activeSection === item.id
-                  ? 'navigation-button navigation-button-active'
-                  : 'navigation-button'
-              }
-              key={item.id}
-              type="button"
-              onClick={() => openSection(item.id)}
-            >
-              <span className="navigation-icon">
-                {item.abbreviation}
-              </span>
+          {navigationItems
+            .slice(0, 7)
+            .map((item) => (
+              <button
+                className={
+                  activeSection === item.id
+                    ? 'navigation-button navigation-button-active'
+                    : 'navigation-button'
+                }
+                key={item.id}
+                type="button"
+                onClick={() =>
+                  openSection(item.id)
+                }
+              >
+                <span className="navigation-icon">
+                  {item.abbreviation}
+                </span>
 
-              <span>{item.label}</span>
-            </button>
-          ))}
+                <span>{item.label}</span>
+              </button>
+            ))}
 
           <div className="navigation-separator" />
 
-          {navigationItems.slice(7).map((item) => (
-            <button
-              className={
-                activeSection === item.id
-                  ? 'navigation-button navigation-button-active'
-                  : 'navigation-button'
-              }
-              key={item.id}
-              type="button"
-              onClick={() => openSection(item.id)}
-            >
-              <span className="navigation-icon">
-                {item.abbreviation}
-              </span>
+          {navigationItems
+            .slice(7)
+            .map((item) => (
+              <button
+                className={
+                  activeSection === item.id
+                    ? 'navigation-button navigation-button-active'
+                    : 'navigation-button'
+                }
+                key={item.id}
+                type="button"
+                onClick={() =>
+                  openSection(item.id)
+                }
+              >
+                <span className="navigation-icon">
+                  {item.abbreviation}
+                </span>
 
-              <span>{item.label}</span>
-            </button>
-          ))}
+                <span>{item.label}</span>
+              </button>
+            ))}
         </nav>
 
         <div className="sidebar-footer">
@@ -218,7 +328,10 @@ function App() {
 
             <div>
               <strong>Sistema local</strong>
-              <span>Funcionando normalmente</span>
+
+              <span>
+                Funcionando normalmente
+              </span>
             </div>
           </div>
         </div>
@@ -232,7 +345,8 @@ function App() {
             </p>
 
             <h1>
-              {activeNavigationItem?.label ?? 'Kubo Analytics'}
+              {activeNavigationItem?.label ??
+                'Kubo Analytics'}
             </h1>
 
             <p className="page-description">
@@ -252,26 +366,42 @@ function App() {
             <button
               className="primary-button"
               type="button"
-              onClick={() => openSection('imports')}
+              onClick={() =>
+                openSection('imports')
+              }
             >
               Importar relatório
             </button>
           </div>
         </header>
 
-        {activeSection === 'overview' ? (
+        {activeSection === 'overview' && (
           <OverviewContent
             onOpenSection={openSection}
           />
-        ) : (
-          <SectionPlaceholder
-            activeSection={activeSection}
-            title={
-              activeNavigationItem?.label ??
-              'Módulo'
-            }
+        )}
+
+        {activeSection === 'imports' && (
+          <ImportsContent
+            selectedFiles={selectedFiles}
+            isSelectingFiles={isSelectingFiles}
+            error={importError}
+            onSelectFiles={selectImportFiles}
+            onRemoveFile={removeSelectedFile}
+            onClearFiles={clearSelectedFiles}
           />
         )}
+
+        {activeSection !== 'overview' &&
+          activeSection !== 'imports' && (
+            <SectionPlaceholder
+              activeSection={activeSection}
+              title={
+                activeNavigationItem?.label ??
+                'Módulo'
+              }
+            />
+          )}
       </main>
     </div>
   );
@@ -296,7 +426,10 @@ function OverviewContent({
               <span>{metric.title}</span>
 
               <span
-                className={`metric-status metric-status-${metric.status}`}
+                className={
+                  `metric-status ` +
+                  `metric-status-${metric.status}`
+                }
               />
             </div>
 
@@ -319,13 +452,17 @@ function OverviewContent({
                 Desempenho
               </span>
 
-              <h2>Investimento e retorno</h2>
+              <h2>
+                Investimento e retorno
+              </h2>
             </div>
 
             <button
               className="text-button"
               type="button"
-              onClick={() => onOpenSection('ads')}
+              onClick={() =>
+                onOpenSection('ads')
+              }
             >
               Ver anúncios
             </button>
@@ -340,17 +477,22 @@ function OverviewContent({
               <span className="chart-line chart-line-five" />
             </div>
 
-            <strong>Nenhum dado disponível</strong>
+            <strong>
+              Nenhum dado disponível
+            </strong>
 
             <p>
-              Importe um relatório da Shopee para visualizar
-              a evolução do investimento, receita e retorno.
+              Importe um relatório da Shopee
+              para visualizar a evolução do
+              investimento, receita e retorno.
             </p>
 
             <button
               className="primary-button"
               type="button"
-              onClick={() => onOpenSection('imports')}
+              onClick={() =>
+                onOpenSection('imports')
+              }
             >
               Fazer primeira importação
             </button>
@@ -377,11 +519,14 @@ function OverviewContent({
               ✓
             </div>
 
-            <strong>Nenhum alerta encontrado</strong>
+            <strong>
+              Nenhum alerta encontrado
+            </strong>
 
             <p>
-              Os alertas serão criados quando o sistema
-              identificar desperdícios, quedas ou riscos.
+              Os alertas serão criados quando
+              o sistema identificar desperdícios,
+              quedas ou riscos.
             </p>
           </div>
         </article>
@@ -395,7 +540,9 @@ function OverviewContent({
                 Próximos passos
               </span>
 
-              <h2>Configure sua primeira análise</h2>
+              <h2>
+                Configure sua primeira análise
+              </h2>
             </div>
           </div>
 
@@ -403,52 +550,82 @@ function OverviewContent({
             <button
               className="step-item"
               type="button"
-              onClick={() => onOpenSection('imports')}
+              onClick={() =>
+                onOpenSection('imports')
+              }
             >
-              <span className="step-number">1</span>
+              <span className="step-number">
+                1
+              </span>
 
               <span className="step-information">
-                <strong>Importe os relatórios</strong>
+                <strong>
+                  Importe os relatórios
+                </strong>
+
                 <span>
-                  Adicione os dados de anúncios e vendas da Shopee.
+                  Adicione os dados de anúncios
+                  e vendas da Shopee.
                 </span>
               </span>
 
-              <span className="step-arrow">→</span>
+              <span className="step-arrow">
+                →
+              </span>
             </button>
 
             <button
               className="step-item"
               type="button"
-              onClick={() => onOpenSection('products')}
+              onClick={() =>
+                onOpenSection('products')
+              }
             >
-              <span className="step-number">2</span>
+              <span className="step-number">
+                2
+              </span>
 
               <span className="step-information">
-                <strong>Cadastre os custos</strong>
+                <strong>
+                  Cadastre os custos
+                </strong>
+
                 <span>
-                  Informe custo dos produtos, taxas e despesas.
+                  Informe custo dos produtos,
+                  taxas e despesas.
                 </span>
               </span>
 
-              <span className="step-arrow">→</span>
+              <span className="step-arrow">
+                →
+              </span>
             </button>
 
             <button
               className="step-item"
               type="button"
-              onClick={() => onOpenSection('ai')}
+              onClick={() =>
+                onOpenSection('ai')
+              }
             >
-              <span className="step-number">3</span>
+              <span className="step-number">
+                3
+              </span>
 
               <span className="step-information">
-                <strong>Gere o diagnóstico</strong>
+                <strong>
+                  Gere o diagnóstico
+                </strong>
+
                 <span>
-                  Receba uma análise crítica da operação.
+                  Receba uma análise crítica
+                  da operação.
                 </span>
               </span>
 
-              <span className="step-arrow">→</span>
+              <span className="step-arrow">
+                →
+              </span>
             </button>
           </div>
         </article>
@@ -462,21 +639,248 @@ function OverviewContent({
             Analista inteligente
           </span>
 
-          <h2>Transforme métricas em decisões</h2>
+          <h2>
+            Transforme métricas em decisões
+          </h2>
 
           <p>
-            A inteligência artificial mostrará problemas,
-            oportunidades e ações prioritárias com base
-            nos indicadores da operação.
+            A inteligência artificial mostrará
+            problemas, oportunidades e ações
+            prioritárias com base nos indicadores
+            da operação.
           </p>
 
           <button
             className="secondary-button"
             type="button"
-            onClick={() => onOpenSection('ai')}
+            onClick={() =>
+              onOpenSection('ai')
+            }
           >
             Conhecer o módulo
           </button>
+        </article>
+      </section>
+    </div>
+  );
+}
+
+interface ImportsContentProps {
+  selectedFiles: SelectedImportFile[];
+  isSelectingFiles: boolean;
+  error: string | null;
+  onSelectFiles: () => Promise<void>;
+  onRemoveFile: (filePath: string) => void;
+  onClearFiles: () => void;
+}
+
+function ImportsContent({
+  selectedFiles,
+  isSelectingFiles,
+  error,
+  onSelectFiles,
+  onRemoveFile,
+  onClearFiles,
+}: ImportsContentProps) {
+  return (
+    <div className="dashboard-content">
+      <section className="dashboard-grid">
+        <article className="panel performance-panel">
+          <div className="panel-header">
+            <div>
+              <span className="panel-eyebrow">
+                Arquivos de origem
+              </span>
+
+              <h2>
+                Relatórios selecionados
+              </h2>
+            </div>
+
+            {selectedFiles.length > 0 && (
+              <button
+                className="text-button"
+                type="button"
+                onClick={onClearFiles}
+              >
+                Limpar lista
+              </button>
+            )}
+          </div>
+
+          {selectedFiles.length === 0 ? (
+            <div className="empty-chart">
+              <div className="placeholder-icon">
+                XLS
+              </div>
+
+              <strong>
+                Nenhum arquivo selecionado
+              </strong>
+
+              <p>
+                Selecione relatórios em XLSX,
+                XLS ou CSV exportados do
+                marketplace.
+              </p>
+
+              <button
+                className="primary-button"
+                type="button"
+                disabled={isSelectingFiles}
+                onClick={() => {
+                  void onSelectFiles();
+                }}
+              >
+                {isSelectingFiles
+                  ? 'Abrindo seletor...'
+                  : 'Selecionar arquivos'}
+              </button>
+            </div>
+          ) : (
+            <div className="steps-list">
+              {selectedFiles.map((file) => (
+                <div
+                  className="step-item"
+                  key={file.path}
+                  title={file.path}
+                >
+                  <span className="step-number">
+                    {file.extension
+                      .toUpperCase()
+                      .slice(0, 4) || 'ARQ'}
+                  </span>
+
+                  <span className="step-information">
+                    <strong>
+                      {file.name}
+                    </strong>
+
+                    <span>
+                      {formatFileSize(file.size)}
+                      {' · '}
+                      {file.extension.toUpperCase()}
+                    </span>
+                  </span>
+
+                  <button
+                    className="text-button"
+                    type="button"
+                    onClick={() =>
+                      onRemoveFile(file.path)
+                    }
+                  >
+                    Remover
+                  </button>
+                </div>
+              ))}
+
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={isSelectingFiles}
+                onClick={() => {
+                  void onSelectFiles();
+                }}
+              >
+                {isSelectingFiles
+                  ? 'Abrindo seletor...'
+                  : 'Adicionar mais arquivos'}
+              </button>
+            </div>
+          )}
+
+          {error && (
+            <div
+              className="development-label"
+              role="alert"
+              aria-live="polite"
+            >
+              {error}
+            </div>
+          )}
+        </article>
+
+        <article className="panel alerts-panel">
+          <div className="panel-header">
+            <div>
+              <span className="panel-eyebrow">
+                Resumo
+              </span>
+
+              <h2>
+                Preparação da importação
+              </h2>
+            </div>
+
+            <span className="alert-count">
+              {selectedFiles.length}
+            </span>
+          </div>
+
+          <div className="steps-list">
+            <div className="step-item">
+              <span className="step-number">
+                1
+              </span>
+
+              <span className="step-information">
+                <strong>
+                  Selecionar arquivos
+                </strong>
+
+                <span>
+                  Relatórios XLSX, XLS ou CSV.
+                </span>
+              </span>
+
+              <span className="step-arrow">
+                {selectedFiles.length > 0
+                  ? '✓'
+                  : '—'}
+              </span>
+            </div>
+
+            <div className="step-item">
+              <span className="step-number">
+                2
+              </span>
+
+              <span className="step-information">
+                <strong>
+                  Identificar relatório
+                </strong>
+
+                <span>
+                  Será implementado na próxima etapa.
+                </span>
+              </span>
+
+              <span className="step-arrow">
+                —
+              </span>
+            </div>
+
+            <div className="step-item">
+              <span className="step-number">
+                3
+              </span>
+
+              <span className="step-information">
+                <strong>
+                  Processar dados
+                </strong>
+
+                <span>
+                  Ainda não iniciado.
+                </span>
+              </span>
+
+              <span className="step-arrow">
+                —
+              </span>
+            </div>
+          </div>
         </article>
       </section>
     </div>
