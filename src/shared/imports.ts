@@ -13,6 +13,18 @@ export type ImportReportType =
   | 'shopee_balance_transactions'
   | 'unknown';
 
+export type TransactionDirection =
+  | 'inflow'
+  | 'outflow'
+  | 'unknown';
+
+export type TransactionStatus =
+  | 'completed'
+  | 'pending'
+  | 'cancelled'
+  | 'failed'
+  | 'unknown';
+
 export interface SelectedImportFile {
   name: string;
   path: string;
@@ -54,6 +66,36 @@ export interface ImportFileAnalysis {
 export interface AnalyzeImportFilesResult {
   files: ImportFileAnalysis[];
   error?: string;
+}
+
+export interface ShopeeBalanceTransaction {
+  sourceRowNumber: number;
+  date: string | null;
+  transactionType: string;
+  description: string;
+  orderId: string | null;
+  direction: TransactionDirection;
+  amount: number | null;
+  status: TransactionStatus;
+  statusLabel: string;
+  balanceAfter: number | null;
+  raw: Record<string, string>;
+}
+
+export interface ShopeeBalanceParseSummary {
+  totalRows: number;
+  parsedRows: number;
+  invalidRows: number;
+  inflow: number;
+  outflow: number;
+  netMovement: number;
+  endingBalance: number | null;
+}
+
+export interface ShopeeBalanceParseResult {
+  transactions: ShopeeBalanceTransaction[];
+  summary: ShopeeBalanceParseSummary;
+  errors: string[];
 }
 
 export interface KuboElectronAPI {
