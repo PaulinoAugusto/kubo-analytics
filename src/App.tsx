@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import DatabaseHealthPanel from './components/DatabaseHealthPanel';
+import SavedImportsPanel from './components/SavedImportsPanel';
 
 import type {
   ImportFileAnalysis,
@@ -853,27 +854,27 @@ function App() {
         )}
 
         {activeSection ===
-  'settings' && (
-  <DatabaseHealthPanel />
-)}
+          'settings' && (
+          <DatabaseHealthPanel />
+        )}
 
-{activeSection !==
-  'overview' &&
-  activeSection !==
-    'imports' &&
-  activeSection !==
-    'settings' && (
-    <SectionPlaceholder
-      activeSection={
-        activeSection
-      }
-      title={
-        activeNavigationItem
-          ?.label ??
-        'Módulo'
-      }
-    />
-  )}
+        {activeSection !==
+          'overview' &&
+          activeSection !==
+            'imports' &&
+          activeSection !==
+            'settings' && (
+            <SectionPlaceholder
+              activeSection={
+                activeSection
+              }
+              title={
+                activeNavigationItem
+                  ?.label ??
+                'Módulo'
+              }
+            />
+          )}
       </main>
     </div>
   );
@@ -920,6 +921,8 @@ function OverviewContent({
           ),
         )}
       </section>
+
+      <SavedImportsPanel />
 
       <section className="dashboard-grid">
         <article className="panel performance-panel">

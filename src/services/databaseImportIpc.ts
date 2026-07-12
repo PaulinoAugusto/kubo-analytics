@@ -3,6 +3,7 @@ import {
 } from 'electron';
 
 import type {
+  GetSavedShopeeBalanceImportsResponse,
   SaveShopeeBalanceImportRequest,
   SaveShopeeBalanceImportResponse,
 } from '../shared/databaseImports';
@@ -15,6 +16,10 @@ import {
   saveShopeeBalanceImport,
 } from './databaseImports';
 
+import {
+  getSavedShopeeBalanceImports,
+} from './databaseImportQueries';
+
 let isHandlerRegistered =
   false;
 
@@ -26,6 +31,7 @@ export function registerDatabaseImportIpcHandler() {
   ipcMain.handle(
     DATABASE_IPC_CHANNELS
       .saveShopeeBalanceImport,
+
     (
       _event,
       request:
@@ -34,6 +40,14 @@ export function registerDatabaseImportIpcHandler() {
       saveShopeeBalanceImport(
         request,
       ),
+  );
+
+  ipcMain.handle(
+    DATABASE_IPC_CHANNELS
+      .getSavedShopeeBalanceImports,
+
+    (): GetSavedShopeeBalanceImportsResponse =>
+      getSavedShopeeBalanceImports(),
   );
 
   isHandlerRegistered =
