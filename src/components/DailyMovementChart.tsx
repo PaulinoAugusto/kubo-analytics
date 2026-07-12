@@ -13,6 +13,40 @@ interface DailyMovementChartProps {
     OverviewDailyMovement[];
 }
 
+type ChartPeriod =
+  | '7'
+  | '15'
+  | '30'
+  | 'all';
+
+interface ChartPeriodOption {
+  value:
+    ChartPeriod;
+
+  label:
+    string;
+}
+
+const chartPeriodOptions:
+ChartPeriodOption[] = [
+  {
+    value: '7',
+    label: '7 dias',
+  },
+  {
+    value: '15',
+    label: '15 dias',
+  },
+  {
+    value: '30',
+    label: '30 dias',
+  },
+  {
+    value: 'all',
+    label: 'Todo período',
+  },
+];
+
 const currencyFormatter =
   new Intl.NumberFormat(
     'pt-BR',
@@ -216,6 +250,38 @@ function DailyMovementChart({
     );
 
   const [
+    selectedPeriod,
+    setSelectedPeriod,
+  ] = useState<ChartPeriod>(
+    '30',
+  );
+
+  const visibleMovements =
+    useMemo(
+      () => {
+        if (
+          selectedPeriod ===
+          'all'
+        ) {
+          return sortedMovements;
+        }
+
+        const dayCount =
+          Number(
+            selectedPeriod,
+          );
+
+        return sortedMovements.slice(
+          -dayCount,
+        );
+      },
+      [
+        selectedPeriod,
+        sortedMovements,
+      ],
+    );
+
+  const [
     selectedDate,
     setSelectedDate,
   ] = useState<string | null>(
@@ -225,7 +291,7 @@ function DailyMovementChart({
   useEffect(
     () => {
       if (
-        sortedMovements.length ===
+        visibleMovements.length ===
         0
       ) {
         setSelectedDate(null);
@@ -234,7 +300,7 @@ function DailyMovementChart({
 
       const dateStillExists =
         selectedDate !== null &&
-        sortedMovements.some(
+        visibleMovements.some(
           (movement) =>
             movement.date ===
             selectedDate,
@@ -242,8 +308,8 @@ function DailyMovementChart({
 
       if (!dateStillExists) {
         setSelectedDate(
-          sortedMovements[
-            sortedMovements.length -
+          visibleMovements[
+            visibleMovements.length -
               1
           ].date,
         );
@@ -251,26 +317,26 @@ function DailyMovementChart({
     },
     [
       selectedDate,
-      sortedMovements,
+      visibleMovements,
     ],
   );
 
   const selectedMovement =
     useMemo(
       () =>
-        sortedMovements.find(
+        visibleMovements.find(
           (movement) =>
             movement.date ===
             selectedDate,
         ) ??
-        sortedMovements[
-          sortedMovements.length -
+        visibleMovements[
+          visibleMovements.length -
             1
         ] ??
         null,
       [
         selectedDate,
-        sortedMovements,
+        visibleMovements,
       ],
     );
 
@@ -279,7 +345,7 @@ function DailyMovementChart({
       () =>
         Math.max(
           1,
-          ...sortedMovements.flatMap(
+          ...visibleMovements.flatMap(
             (movement) => [
               Math.abs(
                 movement.inflow,
@@ -291,7 +357,7 @@ function DailyMovementChart({
           ),
         ),
       [
-        sortedMovements,
+        visibleMovements,
       ],
     );
 
@@ -299,7 +365,7 @@ function DailyMovementChart({
     useMemo(
       () =>
         createPoints(
-          sortedMovements,
+          visibleMovements,
           (movement) =>
             movement.inflow,
           chartWidth,
@@ -312,7 +378,7 @@ function DailyMovementChart({
         ),
       [
         maximumValue,
-        sortedMovements,
+        visibleMovements,
       ],
     );
 
@@ -320,7 +386,7 @@ function DailyMovementChart({
     useMemo(
       () =>
         createPoints(
-          sortedMovements,
+          visibleMovements,
           (movement) =>
             movement.outflow,
           chartWidth,
@@ -333,12 +399,12 @@ function DailyMovementChart({
         ),
       [
         maximumValue,
-        sortedMovements,
+        visibleMovements,
       ],
     );
 
   if (
-    sortedMovements.length ===
+    visibleMovements.length ===
     0
   ) {
     return (
@@ -371,7 +437,7 @@ function DailyMovementChart({
 
   const horizontalDivisor =
     Math.max(
-      sortedMovements.length - 1,
+      visibleMovements.length - 1,
       1,
     );
 
@@ -379,13 +445,53 @@ function DailyMovementChart({
     Math.max(
       1,
       Math.ceil(
-        sortedMovements.length /
+        visibleMovements.length /
           7,
       ),
     );
 
   return (
     <div>
+      <div
+        aria-label="Período exibido no gráfico"
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '8px',
+          marginBottom: '16px',
+        }}
+      >
+        {chartPeriodOptions.map(
+          (option) => {
+            const isActive =
+              option.value ===
+              selectedPeriod;
+
+            return (
+              <button
+                key={option.value}
+                className={
+                  isActive
+                    ? 'secondary-button'
+                    : 'text-button'
+                }
+                type="button"
+                aria-pressed={
+                  isActive
+                }
+                onClick={() => {
+                  setSelectedPeriod(
+                    option.value,
+                  );
+                }}
+              >
+                {option.label}
+              </button>
+            );
+          },
+        )}
+      </div>
+
       <div
         aria-label="Legenda do gráfico"
         style={{
@@ -513,7 +619,7 @@ function DailyMovementChart({
             strokeWidth="4"
           />
 
-          {sortedMovements.map(
+          {visibleMovements.map(
             (
               movement,
               index,
@@ -555,7 +661,7 @@ function DailyMovementChart({
               const shouldShowLabel =
                 index === 0 ||
                 index ===
-                  sortedMovements.length -
+                  visibleMovements.length -
                     1 ||
                 index %
                   labelInterval ===
@@ -564,7 +670,7 @@ function DailyMovementChart({
               const selectionWidth =
                 availableWidth /
                 Math.max(
-                  sortedMovements.length,
+                  visibleMovements.length,
                   1,
                 );
 
