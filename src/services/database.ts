@@ -12,6 +12,10 @@ import type {
   DatabaseTableHealth,
 } from '../shared/database';
 
+import {
+  ensureCostsSchema,
+} from './costsSchema';
+
 interface DatabaseState {
   connection: DatabaseSync;
   filePath: string;
@@ -37,7 +41,7 @@ DatabaseState | null = null;
 const DATABASE_FILE_NAME =
   'kubo-analytics.db';
 
-const DATABASE_SCHEMA_VERSION = 1;
+const DATABASE_SCHEMA_VERSION = 2;
 
 const EXPECTED_DATABASE_TABLES = [
   'app_metadata',
@@ -45,6 +49,8 @@ const EXPECTED_DATABASE_TABLES = [
   'import_batches',
   'import_sheets',
   'shopee_balance_transactions',
+  'product_costs',
+  'operating_expenses',
 ] as const;
 
 function createDatabaseSchema(
@@ -420,6 +426,10 @@ DatabaseState {
 
   try {
     createDatabaseSchema(
+      connection,
+    );
+
+    ensureCostsSchema(
       connection,
     );
 
