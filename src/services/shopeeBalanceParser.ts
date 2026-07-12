@@ -559,7 +559,9 @@ function parseStatus(
   if (
     [
       'concluido',
+      'concluida',
       'completo',
+      'completa',
       'completed',
       'sucesso',
       'success',
@@ -585,10 +587,13 @@ function parseStatus(
   if (
     [
       'cancelado',
+      'cancelada',
       'cancelled',
       'canceled',
       'estornado',
+      'estornada',
       'revertido',
+      'revertida',
     ].some((term) =>
       normalizedValue.includes(term),
     )
@@ -602,6 +607,7 @@ function parseStatus(
       'failed',
       'erro',
       'recusado',
+      'recusada',
     ].some((term) =>
       normalizedValue.includes(term),
     )
