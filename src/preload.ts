@@ -14,7 +14,15 @@ import type {
   CreateProductCostRequest,
   CreateProductCostResponse,
   CostsResponse,
+  DeleteOperatingExpenseRequest,
+  DeleteOperatingExpenseResponse,
+  DeleteProductCostRequest,
+  DeleteProductCostResponse,
   GetCostsRequest,
+  UpdateOperatingExpenseRequest,
+  UpdateOperatingExpenseResponse,
+  UpdateProductCostRequest,
+  UpdateProductCostResponse,
 } from './shared/costs';
 
 import type {
@@ -138,6 +146,28 @@ CostsElectronAPI = {
         request,
       ),
 
+  updateProductCost:
+    (
+      request:
+        UpdateProductCostRequest,
+    ): Promise<UpdateProductCostResponse> =>
+      ipcRenderer.invoke(
+        COSTS_IPC_CHANNELS
+          .updateProductCost,
+        request,
+      ),
+
+  deleteProductCost:
+    (
+      request:
+        DeleteProductCostRequest,
+    ): Promise<DeleteProductCostResponse> =>
+      ipcRenderer.invoke(
+        COSTS_IPC_CHANNELS
+          .deleteProductCost,
+        request,
+      ),
+
   createOperatingExpense:
     (
       request:
@@ -146,6 +176,28 @@ CostsElectronAPI = {
       ipcRenderer.invoke(
         COSTS_IPC_CHANNELS
           .createOperatingExpense,
+        request,
+      ),
+
+  updateOperatingExpense:
+    (
+      request:
+        UpdateOperatingExpenseRequest,
+    ): Promise<UpdateOperatingExpenseResponse> =>
+      ipcRenderer.invoke(
+        COSTS_IPC_CHANNELS
+          .updateOperatingExpense,
+        request,
+      ),
+
+  deleteOperatingExpense:
+    (
+      request:
+        DeleteOperatingExpenseRequest,
+    ): Promise<DeleteOperatingExpenseResponse> =>
+      ipcRenderer.invoke(
+        COSTS_IPC_CHANNELS
+          .deleteOperatingExpense,
         request,
       ),
 };

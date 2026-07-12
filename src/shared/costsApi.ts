@@ -4,7 +4,15 @@ import type {
   CreateOperatingExpenseResponse,
   CreateProductCostRequest,
   CreateProductCostResponse,
+  DeleteOperatingExpenseRequest,
+  DeleteOperatingExpenseResponse,
+  DeleteProductCostRequest,
+  DeleteProductCostResponse,
   GetCostsRequest,
+  UpdateOperatingExpenseRequest,
+  UpdateOperatingExpenseResponse,
+  UpdateProductCostRequest,
+  UpdateProductCostResponse,
 } from './costs';
 
 export const COSTS_IPC_CHANNELS = {
@@ -14,8 +22,20 @@ export const COSTS_IPC_CHANNELS = {
   createProductCost:
     'costs:create-product-cost',
 
+  updateProductCost:
+    'costs:update-product-cost',
+
+  deleteProductCost:
+    'costs:delete-product-cost',
+
   createOperatingExpense:
     'costs:create-operating-expense',
+
+  updateOperatingExpense:
+    'costs:update-operating-expense',
+
+  deleteOperatingExpense:
+    'costs:delete-operating-expense',
 } as const;
 
 export interface CostsElectronAPI {
@@ -35,11 +55,43 @@ export interface CostsElectronAPI {
       CreateProductCostResponse
     >;
 
+  updateProductCost:
+    (
+      request:
+        UpdateProductCostRequest,
+    ) => Promise<
+      UpdateProductCostResponse
+    >;
+
+  deleteProductCost:
+    (
+      request:
+        DeleteProductCostRequest,
+    ) => Promise<
+      DeleteProductCostResponse
+    >;
+
   createOperatingExpense:
     (
       request:
         CreateOperatingExpenseRequest,
     ) => Promise<
       CreateOperatingExpenseResponse
+    >;
+
+  updateOperatingExpense:
+    (
+      request:
+        UpdateOperatingExpenseRequest,
+    ) => Promise<
+      UpdateOperatingExpenseResponse
+    >;
+
+  deleteOperatingExpense:
+    (
+      request:
+        DeleteOperatingExpenseRequest,
+    ) => Promise<
+      DeleteOperatingExpenseResponse
     >;
 }

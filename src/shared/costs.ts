@@ -73,6 +73,56 @@ export interface CreateProductCostResponse {
     string;
 }
 
+export interface UpdateProductCostRequest {
+  id:
+    number;
+
+  projectId:
+    number;
+
+  sku:
+    string;
+
+  productName:
+    string;
+
+  unitCost:
+    number;
+
+  effectiveFrom:
+    string;
+
+  status:
+    ProductCostStatus;
+}
+
+export interface UpdateProductCostResponse {
+  product:
+    ProductCost | null;
+
+  error?:
+    string;
+}
+
+export interface DeleteProductCostRequest {
+  id:
+    number;
+
+  projectId:
+    number;
+}
+
+export interface DeleteProductCostResponse {
+  deleted:
+    boolean;
+
+  deletedId:
+    number | null;
+
+  error?:
+    string;
+}
+
 export interface OperatingExpense {
   id:
     number;
@@ -125,6 +175,56 @@ export interface CreateOperatingExpenseRequest {
 export interface CreateOperatingExpenseResponse {
   expense:
     OperatingExpense | null;
+
+  error?:
+    string;
+}
+
+export interface UpdateOperatingExpenseRequest {
+  id:
+    number;
+
+  projectId:
+    number;
+
+  expenseDate:
+    string;
+
+  category:
+    OperatingExpenseCategory;
+
+  description:
+    string;
+
+  amount:
+    number;
+
+  recurrence:
+    OperatingExpenseRecurrence;
+}
+
+export interface UpdateOperatingExpenseResponse {
+  expense:
+    OperatingExpense | null;
+
+  error?:
+    string;
+}
+
+export interface DeleteOperatingExpenseRequest {
+  id:
+    number;
+
+  projectId:
+    number;
+}
+
+export interface DeleteOperatingExpenseResponse {
+  deleted:
+    boolean;
+
+  deletedId:
+    number | null;
 
   error?:
     string;

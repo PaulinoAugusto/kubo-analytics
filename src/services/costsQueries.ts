@@ -4,12 +4,20 @@ import type {
   CreateOperatingExpenseResponse,
   CreateProductCostRequest,
   CreateProductCostResponse,
+  DeleteOperatingExpenseRequest,
+  DeleteOperatingExpenseResponse,
+  DeleteProductCostRequest,
+  DeleteProductCostResponse,
   GetCostsRequest,
   OperatingExpense,
   OperatingExpenseCategory,
   OperatingExpenseRecurrence,
   ProductCost,
   ProductCostStatus,
+  UpdateOperatingExpenseRequest,
+  UpdateOperatingExpenseResponse,
+  UpdateProductCostRequest,
+  UpdateProductCostResponse,
 } from '../shared/costs';
 
 import {
@@ -581,6 +589,112 @@ function validateCreateOperatingExpenseRequest(
   };
 }
 
+function validateUpdateProductCostRequest(
+  request:
+    UpdateProductCostRequest,
+): {
+  sku: string;
+  productName: string;
+} {
+  if (
+    !isPositiveInteger(
+      request.id,
+    )
+  ) {
+    throw new Error(
+      'O custo de produto informado é inválido.',
+    );
+  }
+
+  const normalizedRequest =
+    validateCreateProductCostRequest(
+      request,
+    );
+
+  if (
+    !isProductCostStatus(
+      request.status,
+    )
+  ) {
+    throw new Error(
+      'O status do custo de produto é inválido.',
+    );
+  }
+
+  return normalizedRequest;
+}
+
+function validateDeleteProductCostRequest(
+  request:
+    DeleteProductCostRequest,
+): void {
+  if (
+    !isPositiveInteger(
+      request.id,
+    )
+  ) {
+    throw new Error(
+      'O custo de produto informado é inválido.',
+    );
+  }
+
+  if (
+    !isPositiveInteger(
+      request.projectId,
+    )
+  ) {
+    throw new Error(
+      'O projeto informado é inválido.',
+    );
+  }
+}
+
+function validateUpdateOperatingExpenseRequest(
+  request:
+    UpdateOperatingExpenseRequest,
+): {
+  description: string;
+} {
+  if (
+    !isPositiveInteger(
+      request.id,
+    )
+  ) {
+    throw new Error(
+      'A despesa informada é inválida.',
+    );
+  }
+
+  return validateCreateOperatingExpenseRequest(
+    request,
+  );
+}
+
+function validateDeleteOperatingExpenseRequest(
+  request:
+    DeleteOperatingExpenseRequest,
+): void {
+  if (
+    !isPositiveInteger(
+      request.id,
+    )
+  ) {
+    throw new Error(
+      'A despesa informada é inválida.',
+    );
+  }
+
+  if (
+    !isPositiveInteger(
+      request.projectId,
+    )
+  ) {
+    throw new Error(
+      'O projeto informado é inválido.',
+    );
+  }
+}
+
 function getProductCosts(
   projectId: number,
 ): ProductCost[] {
@@ -930,6 +1044,48 @@ function getOperatingExpenseById(
   );
 }
 
+function ensureProductCostBelongsToProject(
+  id: number,
+  projectId: number,
+): ProductCost {
+  const product =
+    getProductCostById(
+      id,
+    );
+
+  if (
+    product.projectId !==
+    projectId
+  ) {
+    throw new Error(
+      'O custo de produto não pertence ao projeto informado.',
+    );
+  }
+
+  return product;
+}
+
+function ensureOperatingExpenseBelongsToProject(
+  id: number,
+  projectId: number,
+): OperatingExpense {
+  const expense =
+    getOperatingExpenseById(
+      id,
+    );
+
+  if (
+    expense.projectId !==
+    projectId
+  ) {
+    throw new Error(
+      'A despesa não pertence ao projeto informado.',
+    );
+  }
+
+  return expense;
+}
+
 export function getCosts(
   request: GetCostsRequest,
 ): CostsResponse {
@@ -1245,3 +1401,408 @@ export function createOperatingExpense(
     };
   }
 }
+
+export function updateProductCost(
+  request:
+    UpdateProductCostRequest,
+): UpdateProductCostResponse {
+  const database =
+    getDatabase();
+
+  try {
+    const normalizedRequest =
+      validateUpdateProductCostRequest(
+        request,
+      );
+
+    ensureProjectExists(
+      request.projectId,
+    );
+
+    ensureProductCostBelongsToProject(
+      request.id,
+      request.projectId,
+    );
+
+    const now =
+      new Date().toISOString();
+
+    database.exec(
+      'BEGIN IMMEDIATE;',
+    );
+
+    try {
+      if (
+        request.status ===
+        'active'
+      ) {
+        database
+          .prepare(`
+            UPDATE
+              product_costs
+
+            SET
+              status = 'inactive',
+              updated_at = ?
+
+            WHERE
+              project_id = ?
+
+              AND
+              id <> ?
+
+              AND
+              LOWER(
+                TRIM(
+                  sku
+                )
+              ) =
+              LOWER(
+                TRIM(
+                  ?
+                )
+              )
+
+              AND
+              status = 'active';
+          `)
+          .run(
+            now,
+            request.projectId,
+            request.id,
+            normalizedRequest.sku,
+          );
+      }
+
+      const updateResult =
+        database
+          .prepare(`
+            UPDATE
+              product_costs
+
+            SET
+              sku = ?,
+              product_name = ?,
+              unit_cost = ?,
+              status = ?,
+              effective_from = ?,
+              updated_at = ?
+
+            WHERE
+              id = ?
+
+              AND
+              project_id = ?;
+          `)
+          .run(
+            normalizedRequest.sku,
+            normalizedRequest.productName,
+            request.unitCost,
+            request.status,
+            request.effectiveFrom,
+            now,
+            request.id,
+            request.projectId,
+          );
+
+      if (
+        convertToNumber(
+          updateResult.changes,
+        ) !== 1
+      ) {
+        throw new Error(
+          'O custo de produto não foi atualizado.',
+        );
+      }
+
+      database.exec(
+        'COMMIT;',
+      );
+
+      return {
+        product:
+          getProductCostById(
+            request.id,
+          ),
+      };
+    } catch (error) {
+      database.exec(
+        'ROLLBACK;',
+      );
+
+      throw error;
+    }
+  } catch (error) {
+    const technicalMessage =
+      getErrorMessage(
+        error,
+      );
+
+    console.error(
+      'Erro ao atualizar custo de produto:',
+      error,
+    );
+
+    return {
+      product:
+        null,
+
+      error:
+        `Não foi possível atualizar o custo do produto. Detalhe: ${technicalMessage}`,
+    };
+  }
+}
+
+export function deleteProductCost(
+  request:
+    DeleteProductCostRequest,
+): DeleteProductCostResponse {
+  try {
+    validateDeleteProductCostRequest(
+      request,
+    );
+
+    ensureProjectExists(
+      request.projectId,
+    );
+
+    ensureProductCostBelongsToProject(
+      request.id,
+      request.projectId,
+    );
+
+    const database =
+      getDatabase();
+
+    const deleteResult =
+      database
+        .prepare(`
+          DELETE FROM
+            product_costs
+
+          WHERE
+            id = ?
+
+            AND
+            project_id = ?;
+        `)
+        .run(
+          request.id,
+          request.projectId,
+        );
+
+    const deleted =
+      convertToNumber(
+        deleteResult.changes,
+      ) === 1;
+
+    if (!deleted) {
+      throw new Error(
+        'O custo de produto não foi excluído.',
+      );
+    }
+
+    return {
+      deleted:
+        true,
+
+      deletedId:
+        request.id,
+    };
+  } catch (error) {
+    const technicalMessage =
+      getErrorMessage(
+        error,
+      );
+
+    console.error(
+      'Erro ao excluir custo de produto:',
+      error,
+    );
+
+    return {
+      deleted:
+        false,
+
+      deletedId:
+        null,
+
+      error:
+        `Não foi possível excluir o custo do produto. Detalhe: ${technicalMessage}`,
+    };
+  }
+}
+
+export function updateOperatingExpense(
+  request:
+    UpdateOperatingExpenseRequest,
+): UpdateOperatingExpenseResponse {
+  try {
+    const normalizedRequest =
+      validateUpdateOperatingExpenseRequest(
+        request,
+      );
+
+    ensureProjectExists(
+      request.projectId,
+    );
+
+    ensureOperatingExpenseBelongsToProject(
+      request.id,
+      request.projectId,
+    );
+
+    const database =
+      getDatabase();
+
+    const now =
+      new Date().toISOString();
+
+    const updateResult =
+      database
+        .prepare(`
+          UPDATE
+            operating_expenses
+
+          SET
+            expense_date = ?,
+            category = ?,
+            description = ?,
+            amount = ?,
+            recurrence = ?,
+            updated_at = ?
+
+          WHERE
+            id = ?
+
+            AND
+            project_id = ?;
+        `)
+        .run(
+          request.expenseDate,
+          request.category,
+          normalizedRequest.description,
+          request.amount,
+          request.recurrence,
+          now,
+          request.id,
+          request.projectId,
+        );
+
+    if (
+      convertToNumber(
+        updateResult.changes,
+      ) !== 1
+    ) {
+      throw new Error(
+        'A despesa não foi atualizada.',
+      );
+    }
+
+    return {
+      expense:
+        getOperatingExpenseById(
+          request.id,
+        ),
+    };
+  } catch (error) {
+    const technicalMessage =
+      getErrorMessage(
+        error,
+      );
+
+    console.error(
+      'Erro ao atualizar despesa operacional:',
+      error,
+    );
+
+    return {
+      expense:
+        null,
+
+      error:
+        `Não foi possível atualizar a despesa. Detalhe: ${technicalMessage}`,
+    };
+  }
+}
+
+export function deleteOperatingExpense(
+  request:
+    DeleteOperatingExpenseRequest,
+): DeleteOperatingExpenseResponse {
+  try {
+    validateDeleteOperatingExpenseRequest(
+      request,
+    );
+
+    ensureProjectExists(
+      request.projectId,
+    );
+
+    ensureOperatingExpenseBelongsToProject(
+      request.id,
+      request.projectId,
+    );
+
+    const database =
+      getDatabase();
+
+    const deleteResult =
+      database
+        .prepare(`
+          DELETE FROM
+            operating_expenses
+
+          WHERE
+            id = ?
+
+            AND
+            project_id = ?;
+        `)
+        .run(
+          request.id,
+          request.projectId,
+        );
+
+    const deleted =
+      convertToNumber(
+        deleteResult.changes,
+      ) === 1;
+
+    if (!deleted) {
+      throw new Error(
+        'A despesa não foi excluída.',
+      );
+    }
+
+    return {
+      deleted:
+        true,
+
+      deletedId:
+        request.id,
+    };
+  } catch (error) {
+    const technicalMessage =
+      getErrorMessage(
+        error,
+      );
+
+    console.error(
+      'Erro ao excluir despesa operacional:',
+      error,
+    );
+
+    return {
+      deleted:
+        false,
+
+      deletedId:
+        null,
+
+      error:
+        `Não foi possível excluir a despesa. Detalhe: ${technicalMessage}`,
+    };
+  }
+}
+

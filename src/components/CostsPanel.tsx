@@ -8,8 +8,10 @@ import {
 
 import type {
   CostsResponse,
+  OperatingExpense,
   OperatingExpenseCategory,
   OperatingExpenseRecurrence,
+  ProductCost,
 } from '../shared/costs';
 
 const PROJECT_ID = 1;
@@ -229,6 +231,34 @@ function CostsPanel() {
   ] = useState(false);
 
   const [
+    deletingProductId,
+    setDeletingProductId,
+  ] = useState<number | null>(
+    null,
+  );
+
+  const [
+    deletingExpenseId,
+    setDeletingExpenseId,
+  ] = useState<number | null>(
+    null,
+  );
+
+  const [
+    editingProductId,
+    setEditingProductId,
+  ] = useState<number | null>(
+    null,
+  );
+
+  const [
+    editingExpenseId,
+    setEditingExpenseId,
+  ] = useState<number | null>(
+    null,
+  );
+
+  const [
     error,
     setError,
   ] = useState<string | null>(
@@ -381,6 +411,105 @@ function CostsPanel() {
       ],
     );
 
+  function resetProductForm() {
+    setEditingProductId(
+      null,
+    );
+
+    setSku('');
+    setProductName('');
+    setUnitCost('');
+
+    setEffectiveFrom(
+      getTodayIsoDate(),
+    );
+  }
+
+  function resetExpenseForm() {
+    setEditingExpenseId(
+      null,
+    );
+
+    setExpenseDate(
+      getTodayIsoDate(),
+    );
+
+    setExpenseCategory(
+      'other',
+    );
+
+    setExpenseDescription('');
+    setExpenseAmount('');
+
+    setExpenseRecurrence(
+      'one_time',
+    );
+  }
+
+  function startEditingProduct(
+    product:
+      ProductCost,
+  ) {
+    setError(null);
+    setSuccessMessage(null);
+
+    setEditingProductId(
+      product.id,
+    );
+
+    setSku(
+      product.sku,
+    );
+
+    setProductName(
+      product.productName,
+    );
+
+    setUnitCost(
+      String(
+        product.unitCost,
+      ),
+    );
+
+    setEffectiveFrom(
+      product.effectiveFrom,
+    );
+  }
+
+  function startEditingExpense(
+    expense:
+      OperatingExpense,
+  ) {
+    setError(null);
+    setSuccessMessage(null);
+
+    setEditingExpenseId(
+      expense.id,
+    );
+
+    setExpenseDate(
+      expense.expenseDate,
+    );
+
+    setExpenseCategory(
+      expense.category,
+    );
+
+    setExpenseDescription(
+      expense.description,
+    );
+
+    setExpenseAmount(
+      String(
+        expense.amount,
+      ),
+    );
+
+    setExpenseRecurrence(
+      expense.recurrence,
+    );
+  }
+
   async function handleProductSubmit(
     event:
       FormEvent<HTMLFormElement>,
@@ -411,6 +540,55 @@ function CostsPanel() {
     setIsSavingProduct(true);
 
     try {
+      if (
+        editingProductId !==
+        null
+      ) {
+        const response =
+          await window.kuboAPI
+            .updateProductCost({
+              id:
+                editingProductId,
+
+              projectId:
+                PROJECT_ID,
+
+              sku,
+
+              productName,
+
+              unitCost:
+                parsedUnitCost,
+
+              effectiveFrom,
+
+              status:
+                'active',
+            });
+
+        if (
+          response.error ||
+          !response.product
+        ) {
+          setError(
+            response.error ??
+            'O custo do produto não foi atualizado.',
+          );
+
+          return;
+        }
+
+        setSuccessMessage(
+          `Custo de ${response.product.productName} atualizado com sucesso.`,
+        );
+
+        resetProductForm();
+
+        await loadCosts();
+
+        return;
+      }
+
       const response =
         await window.kuboAPI
           .createProductCost({
@@ -439,25 +617,23 @@ function CostsPanel() {
         return;
       }
 
-      setSku('');
-      setProductName('');
-      setUnitCost('');
-
       setSuccessMessage(
         `Custo de ${response.product.productName} cadastrado com sucesso.`,
       );
+
+      resetProductForm();
 
       await loadCosts();
     } catch (
       requestError
     ) {
       console.error(
-        'Erro ao cadastrar custo de produto:',
+        'Erro ao salvar custo de produto:',
         requestError,
       );
 
       setError(
-        'Não foi possível cadastrar o custo do produto.',
+        'Não foi possível salvar o custo do produto.',
       );
     } finally {
       setIsSavingProduct(false);
@@ -494,6 +670,57 @@ function CostsPanel() {
     setIsSavingExpense(true);
 
     try {
+      if (
+        editingExpenseId !==
+        null
+      ) {
+        const response =
+          await window.kuboAPI
+            .updateOperatingExpense({
+              id:
+                editingExpenseId,
+
+              projectId:
+                PROJECT_ID,
+
+              expenseDate,
+
+              category:
+                expenseCategory,
+
+              description:
+                expenseDescription,
+
+              amount:
+                parsedAmount,
+
+              recurrence:
+                expenseRecurrence,
+            });
+
+        if (
+          response.error ||
+          !response.expense
+        ) {
+          setError(
+            response.error ??
+            'A despesa não foi atualizada.',
+          );
+
+          return;
+        }
+
+        setSuccessMessage(
+          `Despesa "${response.expense.description}" atualizada com sucesso.`,
+        );
+
+        resetExpenseForm();
+
+        await loadCosts();
+
+        return;
+      }
+
       const response =
         await window.kuboAPI
           .createOperatingExpense({
@@ -527,11 +754,81 @@ function CostsPanel() {
         return;
       }
 
-      setExpenseDescription('');
-      setExpenseAmount('');
-
       setSuccessMessage(
         `Despesa "${response.expense.description}" cadastrada com sucesso.`,
+      );
+
+      resetExpenseForm();
+
+      await loadCosts();
+    } catch (
+      requestError
+    ) {
+      console.error(
+        'Erro ao salvar despesa:',
+        requestError,
+      );
+
+      setError(
+        'Não foi possível salvar a despesa operacional.',
+      );
+    } finally {
+      setIsSavingExpense(false);
+    }
+  }
+
+  async function deleteProduct(
+    product:
+      ProductCost,
+  ) {
+    const confirmed =
+      window.confirm(
+        `Excluir o custo de ${product.productName} (${product.sku})?`,
+      );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setError(null);
+    setSuccessMessage(null);
+
+    setDeletingProductId(
+      product.id,
+    );
+
+    try {
+      const response =
+        await window.kuboAPI
+          .deleteProductCost({
+            id:
+              product.id,
+
+            projectId:
+              PROJECT_ID,
+          });
+
+      if (
+        response.error ||
+        !response.deleted
+      ) {
+        setError(
+          response.error ??
+          'O custo do produto não foi excluído.',
+        );
+
+        return;
+      }
+
+      if (
+        editingProductId ===
+        product.id
+      ) {
+        resetProductForm();
+      }
+
+      setSuccessMessage(
+        `Custo de ${product.productName} excluído com sucesso.`,
       );
 
       await loadCosts();
@@ -539,15 +836,90 @@ function CostsPanel() {
       requestError
     ) {
       console.error(
-        'Erro ao cadastrar despesa:',
+        'Erro ao excluir custo de produto:',
         requestError,
       );
 
       setError(
-        'Não foi possível cadastrar a despesa operacional.',
+        'Não foi possível excluir o custo do produto.',
       );
     } finally {
-      setIsSavingExpense(false);
+      setDeletingProductId(
+        null,
+      );
+    }
+  }
+
+  async function deleteExpense(
+    expense:
+      OperatingExpense,
+  ) {
+    const confirmed =
+      window.confirm(
+        `Excluir a despesa "${expense.description}" no valor de ${formatCurrency(expense.amount)}?`,
+      );
+
+    if (!confirmed) {
+      return;
+    }
+
+    setError(null);
+    setSuccessMessage(null);
+
+    setDeletingExpenseId(
+      expense.id,
+    );
+
+    try {
+      const response =
+        await window.kuboAPI
+          .deleteOperatingExpense({
+            id:
+              expense.id,
+
+            projectId:
+              PROJECT_ID,
+          });
+
+      if (
+        response.error ||
+        !response.deleted
+      ) {
+        setError(
+          response.error ??
+          'A despesa não foi excluída.',
+        );
+
+        return;
+      }
+
+      if (
+        editingExpenseId ===
+        expense.id
+      ) {
+        resetExpenseForm();
+      }
+
+      setSuccessMessage(
+        `Despesa "${expense.description}" excluída com sucesso.`,
+      );
+
+      await loadCosts();
+    } catch (
+      requestError
+    ) {
+      console.error(
+        'Erro ao excluir despesa:',
+        requestError,
+      );
+
+      setError(
+        'Não foi possível excluir a despesa operacional.',
+      );
+    } finally {
+      setDeletingExpenseId(
+        null,
+      );
     }
   }
 
@@ -650,11 +1022,15 @@ function CostsPanel() {
           <div className="panel-header">
             <div>
               <span className="panel-eyebrow">
-                Cadastro de custos
+                {editingProductId === null
+                  ? 'Cadastro de custos'
+                  : 'Edição de custo'}
               </span>
 
               <h2>
-                Custo de produto
+                {editingProductId === null
+                  ? 'Custo de produto'
+                  : 'Corrigir custo de produto'}
               </h2>
             </div>
           </div>
@@ -773,17 +1149,43 @@ function CostsPanel() {
               />
             </label>
 
-            <button
-              className="secondary-button"
-              type="submit"
-              disabled={
-                isSavingProduct
-              }
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '10px',
+              }}
             >
-              {isSavingProduct
-                ? 'Salvando...'
-                : 'Cadastrar custo'}
-            </button>
+              <button
+                className="secondary-button"
+                type="submit"
+                disabled={
+                  isSavingProduct
+                }
+              >
+                {isSavingProduct
+                  ? 'Salvando...'
+                  : editingProductId === null
+                    ? 'Cadastrar custo'
+                    : 'Salvar alteração'}
+              </button>
+
+              {editingProductId !==
+                null && (
+                <button
+                  className="text-button"
+                  type="button"
+                  disabled={
+                    isSavingProduct
+                  }
+                  onClick={
+                    resetProductForm
+                  }
+                >
+                  Cancelar edição
+                </button>
+              )}
+            </div>
           </form>
         </article>
 
@@ -791,11 +1193,15 @@ function CostsPanel() {
           <div className="panel-header">
             <div>
               <span className="panel-eyebrow">
-                Cadastro de despesas
+                {editingExpenseId === null
+                  ? 'Cadastro de despesas'
+                  : 'Edição de despesa'}
               </span>
 
               <h2>
-                Despesa operacional
+                {editingExpenseId === null
+                  ? 'Despesa operacional'
+                  : 'Corrigir despesa operacional'}
               </h2>
             </div>
           </div>
@@ -977,17 +1383,43 @@ function CostsPanel() {
               </select>
             </label>
 
-            <button
-              className="secondary-button"
-              type="submit"
-              disabled={
-                isSavingExpense
-              }
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '10px',
+              }}
             >
-              {isSavingExpense
-                ? 'Salvando...'
-                : 'Cadastrar despesa'}
-            </button>
+              <button
+                className="secondary-button"
+                type="submit"
+                disabled={
+                  isSavingExpense
+                }
+              >
+                {isSavingExpense
+                  ? 'Salvando...'
+                  : editingExpenseId === null
+                    ? 'Cadastrar despesa'
+                    : 'Salvar alteração'}
+              </button>
+
+              {editingExpenseId !==
+                null && (
+                <button
+                  className="text-button"
+                  type="button"
+                  disabled={
+                    isSavingExpense
+                  }
+                  onClick={
+                    resetExpenseForm
+                  }
+                >
+                  Cancelar edição
+                </button>
+              )}
+            </div>
           </form>
         </article>
       </section>
@@ -1087,6 +1519,49 @@ function CostsPanel() {
                         product.unitCost,
                       )}
                     </strong>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                      }}
+                    >
+                      <button
+                        className="text-button"
+                        type="button"
+                        disabled={
+                          deletingProductId ===
+                          product.id
+                        }
+                        onClick={() =>
+                          startEditingProduct(
+                            product,
+                          )
+                        }
+                      >
+                        Editar
+                      </button>
+
+                      <button
+                        className="text-button"
+                        type="button"
+                        disabled={
+                          deletingProductId ===
+                          product.id
+                        }
+                        onClick={() => {
+                          void deleteProduct(
+                            product,
+                          );
+                        }}
+                      >
+                        {deletingProductId ===
+                        product.id
+                          ? 'Excluindo...'
+                          : 'Excluir'}
+                      </button>
+                    </div>
                   </div>
                 ),
               )}
@@ -1188,6 +1663,49 @@ function CostsPanel() {
                         expense.amount,
                       )}
                     </strong>
+
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '8px',
+                      }}
+                    >
+                      <button
+                        className="text-button"
+                        type="button"
+                        disabled={
+                          deletingExpenseId ===
+                          expense.id
+                        }
+                        onClick={() =>
+                          startEditingExpense(
+                            expense,
+                          )
+                        }
+                      >
+                        Editar
+                      </button>
+
+                      <button
+                        className="text-button"
+                        type="button"
+                        disabled={
+                          deletingExpenseId ===
+                          expense.id
+                        }
+                        onClick={() => {
+                          void deleteExpense(
+                            expense,
+                          );
+                        }}
+                      >
+                        {deletingExpenseId ===
+                        expense.id
+                          ? 'Excluindo...'
+                          : 'Excluir'}
+                      </button>
+                    </div>
                   </div>
                 ),
               )}
