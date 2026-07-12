@@ -33,9 +33,15 @@ import {
   IPC_CHANNELS,
 } from './shared/imports';
 
+import {
+  TRANSACTION_BREAKDOWN_CHANNELS,
+  type TransactionBreakdownElectronAPI,
+} from './shared/transactionBreakdownApi';
+
 const kuboElectronAPI:
 KuboElectronAPI &
-DatabaseElectronAPI = {
+DatabaseElectronAPI &
+TransactionBreakdownElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -86,6 +92,13 @@ DatabaseElectronAPI = {
       ipcRenderer.invoke(
         DATABASE_IPC_CHANNELS
           .getOverviewDashboard,
+      ),
+
+  getShopeeTransactionBreakdown:
+    () =>
+      ipcRenderer.invoke(
+        TRANSACTION_BREAKDOWN_CHANNELS
+          .getShopeeTransactionBreakdown,
       ),
 };
 

@@ -6,11 +6,16 @@ import type {
   KuboElectronAPI,
 } from './shared/imports';
 
+import type {
+  TransactionBreakdownElectronAPI,
+} from './shared/transactionBreakdownApi';
+
 declare global {
   interface Window {
     kuboAPI:
       KuboElectronAPI &
-      DatabaseElectronAPI;
+      DatabaseElectronAPI &
+      TransactionBreakdownElectronAPI;
   }
 }
 

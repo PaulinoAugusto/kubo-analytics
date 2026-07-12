@@ -5,6 +5,9 @@ import {
   ipcMain,
 } from 'electron';
 import {
+  registerTransactionBreakdownIpcHandler,
+} from './services/transactionBreakdownIpc';
+import {
   readFile,
   stat,
 } from 'node:fs/promises';
@@ -900,6 +903,7 @@ function createWindow() {
 
 registerIpcHandlers();
 registerDatabaseImportIpcHandler();
+registerTransactionBreakdownIpcHandler();
 
 void app
   .whenReady()

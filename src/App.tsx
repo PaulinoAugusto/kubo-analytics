@@ -2,6 +2,7 @@ import { useState } from 'react';
 import DatabaseHealthPanel from './components/DatabaseHealthPanel';
 import OverviewDashboardPanel from './components/OverviewDashboardPanel';
 import SavedImportsPanel from './components/SavedImportsPanel';
+import TransactionBreakdownPanel from './components/TransactionBreakdownPanel';
 
 import type {
   ImportFileAnalysis,
@@ -860,6 +861,7 @@ function OverviewContent({
   return (
     <div className="dashboard-content">
       <OverviewDashboardPanel />
+      <TransactionBreakdownPanel />
 
       <SavedImportsPanel />
 
