@@ -1,12 +1,12 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useState,
 } from 'react';
 
+import DailyMovementChart from './DailyMovementChart';
+
 import type {
-  OverviewDailyMovement,
   OverviewDashboardReport,
 } from '../shared/dashboard';
 
@@ -26,15 +26,6 @@ const dateFormatter =
       day: '2-digit',
       month: '2-digit',
       year: 'numeric',
-    },
-  );
-
-const compactDateFormatter =
-  new Intl.DateTimeFormat(
-    'pt-BR',
-    {
-      day: '2-digit',
-      month: '2-digit',
     },
   );
 
@@ -120,47 +111,6 @@ function formatDate(
   return dateFormatter.format(
     date,
   );
-}
-
-function formatCompactDate(
-  value: string,
-): string {
-  const date =
-    createLocalDate(value);
-
-  if (!date) {
-    return value;
-  }
-
-  return compactDateFormatter.format(
-    date,
-  );
-}
-
-function calculateBarWidth(
-  value: number,
-  maximumValue: number,
-): string {
-  if (
-    maximumValue <= 0 ||
-    value <= 0
-  ) {
-    return '0%';
-  }
-
-  const percentage =
-    Math.max(
-      1,
-      Math.min(
-        100,
-        (
-          Math.abs(value) /
-          maximumValue
-        ) * 100,
-      ),
-    );
-
-  return `${percentage}%`;
 }
 
 function getMovementStatusClass(
@@ -262,52 +212,6 @@ function OverviewDashboardPanel() {
       loadDashboard,
     ],
   );
-
-  const maximumDailyValue =
-    useMemo(
-      () => {
-        if (
-          !report ||
-          report.dailyMovements
-            .length === 0
-        ) {
-          return 0;
-        }
-
-        return Math.max(
-          ...report.dailyMovements.flatMap(
-            (movement) => [
-              Math.abs(
-                movement.inflow,
-              ),
-
-              Math.abs(
-                movement.outflow,
-              ),
-            ],
-          ),
-        );
-      },
-      [
-        report,
-      ],
-    );
-
-  const dailyMovements =
-    useMemo(
-      () => {
-        if (!report) {
-          return [];
-        }
-
-        return [
-          ...report.dailyMovements,
-        ].reverse();
-      },
-      [
-        report,
-      ],
-    );
 
   if (
     isLoading &&
@@ -484,7 +388,7 @@ function OverviewDashboardPanel() {
               </span>
 
               <h2>
-                Movimentação diária
+                Entradas e saídas por dia
               </h2>
             </div>
 
@@ -521,133 +425,11 @@ function OverviewDashboardPanel() {
               </p>
             </div>
           ) : (
-            <div className="steps-list">
-              {dailyMovements.map(
-                (
-                  movement:
-                    OverviewDailyMovement,
-                ) => (
-                  <div
-                    className="step-item"
-                    key={
-                      movement.date
-                    }
-                  >
-                    <span className="step-number">
-                      {formatCompactDate(
-                        movement.date,
-                      )}
-                    </span>
-
-                    <span className="step-information">
-                      <strong>
-                        {movement.transactionCount.toLocaleString(
-                          'pt-BR',
-                        )}{' '}
-                        transação(ões)
-                      </strong>
-
-                      <span>
-                        Entradas:{' '}
-                        {formatCurrency(
-                          movement.inflow,
-                        )}
-                      </span>
-
-                      <div
-                        style={{
-                          width: '100%',
-                          height: '7px',
-                          borderRadius:
-                            '999px',
-                          overflow:
-                            'hidden',
-                          background:
-                            'rgba(255, 255, 255, 0.08)',
-                        }}
-                      >
-                        <div
-                          style={{
-                            width:
-                              calculateBarWidth(
-                                movement.inflow,
-                                maximumDailyValue,
-                              ),
-
-                            height:
-                              '100%',
-
-                            borderRadius:
-                              '999px',
-
-                            background:
-                              '#00aeef',
-                          }}
-                        />
-                      </div>
-
-                      <span>
-                        Saídas:{' '}
-                        {formatCurrency(
-                          movement.outflow,
-                        )}
-                      </span>
-
-                      <div
-                        style={{
-                          width: '100%',
-                          height: '7px',
-                          borderRadius:
-                            '999px',
-                          overflow:
-                            'hidden',
-                          background:
-                            'rgba(255, 255, 255, 0.08)',
-                        }}
-                      >
-                        <div
-                          style={{
-                            width:
-                              calculateBarWidth(
-                                movement.outflow,
-                                maximumDailyValue,
-                              ),
-
-                            height:
-                              '100%',
-
-                            borderRadius:
-                              '999px',
-
-                            background:
-                              '#f59e0b',
-                          }}
-                        />
-                      </div>
-
-                      <span>
-                        Movimento líquido:{' '}
-                        {formatCurrency(
-                          movement.netMovement,
-                        )}
-                        {' · '}
-                        Saldo:{' '}
-                        {formatCurrency(
-                          movement.endingBalance,
-                        )}
-                      </span>
-                    </span>
-
-                    <span className="step-arrow">
-                      {movement.netMovement >=
-                      0
-                        ? '↑'
-                        : '↓'}
-                    </span>
-                  </div>
-                ),
-              )}
-            </div>
+            <DailyMovementChart
+              movements={
+                report.dailyMovements
+              }
+            />
           )}
         </article>
 
