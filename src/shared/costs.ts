@@ -65,6 +65,14 @@ export interface CreateProductCostRequest {
     string;
 }
 
+export interface CreateProductCostResponse {
+  product:
+    ProductCost | null;
+
+  error?:
+    string;
+}
+
 export interface OperatingExpense {
   id:
     number;
@@ -112,6 +120,25 @@ export interface CreateOperatingExpenseRequest {
 
   recurrence:
     OperatingExpenseRecurrence;
+}
+
+export interface CreateOperatingExpenseResponse {
+  expense:
+    OperatingExpense | null;
+
+  error?:
+    string;
+}
+
+export interface GetCostsRequest {
+  projectId:
+    number;
+
+  periodStart?:
+    string | null;
+
+  periodEnd?:
+    string | null;
 }
 
 export interface CostSummary {

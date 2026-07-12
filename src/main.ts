@@ -16,6 +16,9 @@ import started from 'electron-squirrel-startup';
 import * as XLSX from 'xlsx';
 
 import {
+  registerCostsIpcHandlers,
+} from './services/costsIpc';
+import {
   registerDatabaseImportIpcHandler,
 } from './services/databaseImportIpc';
 import {
@@ -904,6 +907,7 @@ function createWindow() {
 registerIpcHandlers();
 registerDatabaseImportIpcHandler();
 registerTransactionBreakdownIpcHandler();
+registerCostsIpcHandlers();
 
 void app
   .whenReady()

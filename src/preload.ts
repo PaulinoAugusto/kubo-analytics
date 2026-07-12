@@ -3,6 +3,20 @@ import {
   ipcRenderer,
 } from 'electron';
 
+import {
+  COSTS_IPC_CHANNELS,
+  type CostsElectronAPI,
+} from './shared/costsApi';
+
+import type {
+  CreateOperatingExpenseRequest,
+  CreateOperatingExpenseResponse,
+  CreateProductCostRequest,
+  CreateProductCostResponse,
+  CostsResponse,
+  GetCostsRequest,
+} from './shared/costs';
+
 import type {
   DatabaseElectronAPI,
 } from './shared/databaseApi';
@@ -41,7 +55,8 @@ import {
 const kuboElectronAPI:
 KuboElectronAPI &
 DatabaseElectronAPI &
-TransactionBreakdownElectronAPI = {
+TransactionBreakdownElectronAPI &
+CostsElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -99,6 +114,39 @@ TransactionBreakdownElectronAPI = {
       ipcRenderer.invoke(
         TRANSACTION_BREAKDOWN_CHANNELS
           .getShopeeTransactionBreakdown,
+      ),
+
+  getCosts:
+    (
+      request:
+        GetCostsRequest,
+    ): Promise<CostsResponse> =>
+      ipcRenderer.invoke(
+        COSTS_IPC_CHANNELS
+          .getCosts,
+        request,
+      ),
+
+  createProductCost:
+    (
+      request:
+        CreateProductCostRequest,
+    ): Promise<CreateProductCostResponse> =>
+      ipcRenderer.invoke(
+        COSTS_IPC_CHANNELS
+          .createProductCost,
+        request,
+      ),
+
+  createOperatingExpense:
+    (
+      request:
+        CreateOperatingExpenseRequest,
+    ): Promise<CreateOperatingExpenseResponse> =>
+      ipcRenderer.invoke(
+        COSTS_IPC_CHANNELS
+          .createOperatingExpense,
+        request,
       ),
 };
 

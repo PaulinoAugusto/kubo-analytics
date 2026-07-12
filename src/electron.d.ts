@@ -1,4 +1,8 @@
 import type {
+  CostsElectronAPI,
+} from './shared/costsApi';
+
+import type {
   DatabaseElectronAPI,
 } from './shared/databaseApi';
 
@@ -15,7 +19,8 @@ declare global {
     kuboAPI:
       KuboElectronAPI &
       DatabaseElectronAPI &
-      TransactionBreakdownElectronAPI;
+      TransactionBreakdownElectronAPI &
+      CostsElectronAPI;
   }
 }
 
