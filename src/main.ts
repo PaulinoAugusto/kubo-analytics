@@ -13,6 +13,9 @@ import started from 'electron-squirrel-startup';
 import * as XLSX from 'xlsx';
 
 import {
+  registerDatabaseImportIpcHandler,
+} from './services/databaseImportIpc';
+import {
   closeDatabase,
   getDatabaseHealthReport,
   initializeDatabase,
@@ -896,6 +899,7 @@ function createWindow() {
 }
 
 registerIpcHandlers();
+registerDatabaseImportIpcHandler();
 
 void app
   .whenReady()

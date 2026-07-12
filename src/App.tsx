@@ -3,9 +3,14 @@ import DatabaseHealthPanel from './components/DatabaseHealthPanel';
 
 import type {
   ImportFileAnalysis,
+  ImportSheetSummary,
   SelectedImportFile,
   ShopeeBalanceParseResult,
 } from './shared/imports';
+
+import type {
+  SaveShopeeBalanceImportResponse,
+} from './shared/databaseImports';
 
 type SectionId =
   | 'overview'
@@ -32,10 +37,24 @@ interface MetricCard {
 
 interface ProcessedShopeeReport {
   key: string;
+
   filePath: string;
+
   fileName: string;
+
   sheetName: string;
-  result: ShopeeBalanceParseResult;
+
+  file:
+    SelectedImportFile;
+
+  sheet:
+    ImportSheetSummary;
+
+  result:
+    ShopeeBalanceParseResult;
+
+  saveResponse:
+    SaveShopeeBalanceImportResponse;
 }
 
 const navigationItems: NavigationItem[] = [
@@ -407,130 +426,162 @@ function App() {
   }
 
   async function processShopeeReports() {
-    const targets: Array<{
-      filePath: string;
-      fileName: string;
-      sheetName: string;
-    }> = [];
+  const targets: Array<{
+    file:
+      SelectedImportFile;
 
-    analyzedFiles.forEach(
-      (analysis) => {
-        if (
-          analysis.status !==
-          'ready'
-        ) {
-          return;
-        }
+    sheet:
+      ImportSheetSummary;
+  }> = [];
 
-        analysis.sheets.forEach(
-          (sheet) => {
-            if (
-              sheet.identification
-                .reportType ===
-              'shopee_balance_transactions'
-            ) {
-              targets.push({
-                filePath:
-                  analysis.file.path,
+  analyzedFiles.forEach(
+    (analysis) => {
+      if (
+        analysis.status !==
+        'ready'
+      ) {
+        return;
+      }
 
-                fileName:
-                  analysis.file.name,
+      analysis.sheets.forEach(
+        (sheet) => {
+          if (
+            sheet.identification
+              .reportType ===
+            'shopee_balance_transactions'
+          ) {
+            targets.push({
+              file:
+                analysis.file,
 
-                sheetName:
-                  sheet.name,
-              });
-            }
-          },
-        );
-      },
+              sheet,
+            });
+          }
+        },
+      );
+    },
+  );
+
+  if (targets.length === 0) {
+    setProcessingError(
+      'Nenhum relatório de transações da Shopee foi identificado.',
     );
 
-    if (targets.length === 0) {
-      setProcessingError(
-        'Nenhum relatório de transações da Shopee foi identificado.',
-      );
+    return;
+  }
 
-      return;
-    }
+  setIsProcessingReports(true);
+  setProcessingError(null);
 
-    setIsProcessingReports(true);
-    setProcessingError(null);
+  const processedResults:
+  ProcessedShopeeReport[] = [];
 
-    const successfulReports:
-    ProcessedShopeeReport[] = [];
+  const processingErrors:
+  string[] = [];
 
-    const processingErrors:
-    string[] = [];
+  try {
+    for (const target of targets) {
+      const parseResponse =
+        await window.kuboAPI
+          .parseShopeeBalanceReport({
+            filePath:
+              target.file.path,
 
-    try {
-      for (const target of targets) {
-        const response =
-          await window.kuboAPI
-            .parseShopeeBalanceReport({
-              filePath:
-                target.filePath,
-
-              sheetName:
-                target.sheetName,
-            });
-
-        if (
-          response.error ||
-          !response.result
-        ) {
-          processingErrors.push(
-            `${target.fileName}: ` +
-            `${response.error ?? 'erro desconhecido.'}`,
-          );
-
-          continue;
-        }
-
-        successfulReports.push({
-          key:
-            `${target.filePath}::` +
-            `${target.sheetName}`,
-
-          filePath:
-            target.filePath,
-
-          fileName:
-            target.fileName,
-
-          sheetName:
-            target.sheetName,
-
-          result:
-            response.result,
-        });
-      }
-
-      setProcessedReports(
-        successfulReports,
-      );
+            sheetName:
+              target.sheet.name,
+          });
 
       if (
-        processingErrors.length > 0
+        parseResponse.error ||
+        !parseResponse.result
       ) {
-        setProcessingError(
-          processingErrors.join(
-            ' | ',
-          ),
+        processingErrors.push(
+          `${target.file.name}: ` +
+          `${
+            parseResponse.error ??
+            'erro desconhecido durante o processamento.'
+          }`,
+        );
+
+        continue;
+      }
+
+      const saveResponse =
+        await window.kuboAPI
+          .saveShopeeBalanceImport({
+            file:
+              target.file,
+
+            sheet:
+              target.sheet,
+
+            result:
+              parseResponse.result,
+          });
+
+      processedResults.push({
+        key:
+          `${target.file.path}::` +
+          `${target.sheet.name}`,
+
+        filePath:
+          target.file.path,
+
+        fileName:
+          target.file.name,
+
+        sheetName:
+          target.sheet.name,
+
+        file:
+          target.file,
+
+        sheet:
+          target.sheet,
+
+        result:
+          parseResponse.result,
+
+        saveResponse,
+      });
+
+      if (
+        saveResponse.status ===
+        'error'
+      ) {
+        processingErrors.push(
+          `${target.file.name}: ` +
+          `${saveResponse.message}`,
         );
       }
-    } catch (error) {
-      console.error(
-        'Erro ao processar os relatórios:',
-        error,
-      );
-
-      setProcessingError(
-        'Não foi possível processar as transações selecionadas.',
-      );
-    } finally {
-      setIsProcessingReports(false);
     }
+
+    setProcessedReports(
+      processedResults,
+    );
+
+    if (
+      processingErrors.length > 0
+    ) {
+      setProcessingError(
+        processingErrors.join(
+          ' | ',
+        ),
+      );
+    }
+  } catch (error) {
+    console.error(
+      'Erro ao processar e salvar os relatórios:',
+      error,
+    );
+
+    setProcessingError(
+      'Não foi possível processar e salvar as transações selecionadas.',
+    );
+  } finally {
+    setIsProcessingReports(false);
   }
+}
 
   function removeSelectedFile(
     filePath: string,
@@ -1570,8 +1621,8 @@ function ImportsContent({
                   }}
                 >
                   {isProcessingReports
-                    ? 'Processando transações...'
-                    : 'Processar transações reconhecidas'}
+                     ? 'Processando e salvando...'
+                     : 'Processar e salvar transações'}
                 </button>
               )}
             </div>
@@ -1924,6 +1975,14 @@ function ImportsContent({
                             report.result.summary.endingBalance,
                           )}
                         </span>
+                          <span>
+                              Banco de dados:{' '}
+                              {report.saveResponse.message}
+                           </span>
+
+
+
+
                       </span>
 
                       <span className="step-arrow">

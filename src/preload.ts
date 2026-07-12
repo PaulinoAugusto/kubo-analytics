@@ -12,6 +12,11 @@ import {
 } from './shared/databaseApi';
 
 import type {
+  SaveShopeeBalanceImportRequest,
+  SaveShopeeBalanceImportResponse,
+} from './shared/databaseImports';
+
+import type {
   AnalyzeImportFilesResult,
   KuboElectronAPI,
   ParseShopeeBalanceRequest,
@@ -53,6 +58,16 @@ DatabaseElectronAPI = {
       ipcRenderer.invoke(
         DATABASE_IPC_CHANNELS.getHealth,
       ),
+
+  saveShopeeBalanceImport: (
+    request:
+      SaveShopeeBalanceImportRequest,
+  ): Promise<SaveShopeeBalanceImportResponse> =>
+    ipcRenderer.invoke(
+      DATABASE_IPC_CHANNELS
+        .saveShopeeBalanceImport,
+      request,
+    ),
 };
 
 contextBridge.exposeInMainWorld(
