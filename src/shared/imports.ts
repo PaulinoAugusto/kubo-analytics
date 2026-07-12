@@ -3,6 +3,16 @@ export const IPC_CHANNELS = {
   analyzeImportFiles: 'imports:analyze-files',
 } as const;
 
+export type MarketplaceId =
+  | 'shopee'
+  | 'tiktok_shop'
+  | 'mercado_livre'
+  | 'unknown';
+
+export type ImportReportType =
+  | 'shopee_balance_transactions'
+  | 'unknown';
+
 export interface SelectedImportFile {
   name: string;
   path: string;
@@ -16,12 +26,21 @@ export interface SelectImportFilesResult {
   error?: string;
 }
 
+export interface ImportReportIdentification {
+  marketplace: MarketplaceId;
+  reportType: ImportReportType;
+  label: string;
+  confidence: number;
+  matchedHeaders: string[];
+}
+
 export interface ImportSheetSummary {
   name: string;
   rowCount: number;
   dataRowCount: number;
   columnCount: number;
   headers: string[];
+  identification: ImportReportIdentification;
 }
 
 export interface ImportFileAnalysis {
@@ -38,7 +57,8 @@ export interface AnalyzeImportFilesResult {
 }
 
 export interface KuboElectronAPI {
-  selectImportFiles: () => Promise<SelectImportFilesResult>;
+  selectImportFiles:
+    () => Promise<SelectImportFilesResult>;
 
   analyzeImportFiles: (
     filePaths: string[],

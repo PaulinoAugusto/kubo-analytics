@@ -12,13 +12,18 @@ import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import * as XLSX from 'xlsx';
 
-import {
+import { detectImportReport } from './services/reportDetection';
+
+import type {
   AnalyzeImportFilesResult,
   ImportFileAnalysis,
   ImportSheetSummary,
-  IPC_CHANNELS,
   SelectedImportFile,
   SelectImportFilesResult,
+} from './shared/imports';
+
+import {
+  IPC_CHANNELS,
 } from './shared/imports';
 
 const SUPPORTED_IMPORT_EXTENSIONS = new Set([
@@ -55,12 +60,14 @@ function getErrorMessage(
 async function createSelectedFileInformation(
   filePath: string,
 ): Promise<SelectedImportFile> {
-  const fileInformation = await stat(filePath);
+  const fileInformation =
+    await stat(filePath);
 
   return {
     name: path.basename(filePath),
     path: filePath,
-    extension: getFileExtension(filePath),
+    extension:
+      getFileExtension(filePath),
     size: fileInformation.size,
   };
 }
@@ -108,11 +115,12 @@ Promise<SelectImportFilesResult> {
       };
     }
 
-    const files = await Promise.all(
-      dialogResult.filePaths.map(
-        createSelectedFileInformation,
-      ),
-    );
+    const files =
+      await Promise.all(
+        dialogResult.filePaths.map(
+          createSelectedFileInformation,
+        ),
+      );
 
     return {
       canceled: false,
@@ -144,7 +152,8 @@ function getCellValueAsText(
       c: columnIndex,
     });
 
-  const cell = worksheet[cellAddress];
+  const cell =
+    worksheet[cellAddress];
 
   if (
     !cell ||
@@ -240,6 +249,7 @@ function createUniqueHeaders(
   endColumn: number,
 ): string[] {
   const headers: string[] = [];
+
   const usedHeaders =
     new Map<string, number>();
 
@@ -291,6 +301,7 @@ function createUniqueHeaders(
 }
 
 function analyzeWorksheet(
+  fileName: string,
   sheetName: string,
   worksheet: XLSX.WorkSheet,
 ): ImportSheetSummary {
@@ -304,6 +315,12 @@ function analyzeWorksheet(
       dataRowCount: 0,
       columnCount: 0,
       headers: [],
+      identification:
+        detectImportReport({
+          fileName,
+          sheetName,
+          headers: [],
+        }),
     };
   }
 
@@ -339,9 +356,16 @@ function analyzeWorksheet(
   const dataRowCount =
     Math.max(
       range.e.r -
-        headerRowIndex,
+      headerRowIndex,
       0,
     );
+
+  const identification =
+    detectImportReport({
+      fileName,
+      sheetName,
+      headers,
+    });
 
   return {
     name: sheetName,
@@ -349,6 +373,7 @@ function analyzeWorksheet(
     dataRowCount,
     columnCount,
     headers,
+    identification,
   };
 }
 
@@ -373,7 +398,8 @@ async function readWorkbookFromFile(
 async function analyzeSingleImportFile(
   filePath: string,
 ): Promise<ImportFileAnalysis> {
-  let selectedFile: SelectedImportFile;
+  let selectedFile:
+  SelectedImportFile;
 
   try {
     selectedFile =
@@ -453,6 +479,7 @@ async function analyzeSingleImportFile(
             ];
 
           return analyzeWorksheet(
+            selectedFile.name,
             sheetName,
             worksheet,
           );
@@ -580,29 +607,14 @@ function registerIpcHandlers() {
 function createWindow() {
   const mainWindow =
     new BrowserWindow({
-      width:
-        1440,
-
-      height:
-        900,
-
-      minWidth:
-        1050,
-
-      minHeight:
-        700,
-
-      autoHideMenuBar:
-        true,
-
-      backgroundColor:
-        '#070a0f',
-
-      title:
-        'Kubo Analytics',
-
-      show:
-        false,
+      width: 1440,
+      height: 900,
+      minWidth: 1050,
+      minHeight: 700,
+      autoHideMenuBar: true,
+      backgroundColor: '#070a0f',
+      title: 'Kubo Analytics',
+      show: false,
 
       webPreferences: {
         preload:
