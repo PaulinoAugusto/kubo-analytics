@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type {
+  ImportFileAnalysis,
   SelectedImportFile,
 } from './shared/imports';
 
@@ -132,6 +133,30 @@ function formatFileSize(sizeInBytes: number): string {
   return `${sizeInMegabytes.toFixed(2)} MB`;
 }
 
+function getVisibleHeaders(headers: string[]): string {
+  if (headers.length === 0) {
+    return 'Nenhum cabeçalho identificado';
+  }
+
+  const maximumVisibleHeaders = 8;
+  const visibleHeaders = headers.slice(
+    0,
+    maximumVisibleHeaders,
+  );
+
+  const remainingHeaders =
+    headers.length - visibleHeaders.length;
+
+  if (remainingHeaders <= 0) {
+    return visibleHeaders.join(' · ');
+  }
+
+  return (
+    `${visibleHeaders.join(' · ')} ` +
+    `e mais ${remainingHeaders}`
+  );
+}
+
 function App() {
   const [activeSection, setActiveSection] =
     useState<SectionId>('overview');
@@ -139,7 +164,13 @@ function App() {
   const [selectedFiles, setSelectedFiles] =
     useState<SelectedImportFile[]>([]);
 
+  const [analyzedFiles, setAnalyzedFiles] =
+    useState<ImportFileAnalysis[]>([]);
+
   const [isSelectingFiles, setIsSelectingFiles] =
+    useState(false);
+
+  const [isAnalyzingFiles, setIsAnalyzingFiles] =
     useState(false);
 
   const [importError, setImportError] =
@@ -202,6 +233,8 @@ function App() {
 
         return Array.from(filesByPath.values());
       });
+
+      setAnalyzedFiles([]);
     } catch (error) {
       console.error(
         'Erro ao abrir o seletor de arquivos:',
@@ -216,16 +249,63 @@ function App() {
     }
   }
 
+  async function analyzeSelectedFiles() {
+    if (selectedFiles.length === 0) {
+      setImportError(
+        'Selecione pelo menos um arquivo antes de iniciar a análise.',
+      );
+
+      return;
+    }
+
+    setIsAnalyzingFiles(true);
+    setImportError(null);
+
+    try {
+      const result =
+        await window.kuboAPI.analyzeImportFiles(
+          selectedFiles.map((file) => file.path),
+        );
+
+      if (result.error) {
+        setImportError(result.error);
+      }
+
+      setAnalyzedFiles(result.files);
+    } catch (error) {
+      console.error(
+        'Erro ao analisar os arquivos:',
+        error,
+      );
+
+      setImportError(
+        'Não foi possível analisar as planilhas selecionadas.',
+      );
+    } finally {
+      setIsAnalyzingFiles(false);
+    }
+  }
+
   function removeSelectedFile(filePath: string) {
     setSelectedFiles((currentFiles) =>
       currentFiles.filter(
         (file) => file.path !== filePath,
       ),
     );
+
+    setAnalyzedFiles((currentFiles) =>
+      currentFiles.filter(
+        (analysis) =>
+          analysis.file.path !== filePath,
+      ),
+    );
+
+    setImportError(null);
   }
 
   function clearSelectedFiles() {
     setSelectedFiles([]);
+    setAnalyzedFiles([]);
     setImportError(null);
   }
 
@@ -384,9 +464,12 @@ function App() {
         {activeSection === 'imports' && (
           <ImportsContent
             selectedFiles={selectedFiles}
+            analyzedFiles={analyzedFiles}
             isSelectingFiles={isSelectingFiles}
+            isAnalyzingFiles={isAnalyzingFiles}
             error={importError}
             onSelectFiles={selectImportFiles}
+            onAnalyzeFiles={analyzeSelectedFiles}
             onRemoveFile={removeSelectedFile}
             onClearFiles={clearSelectedFiles}
           />
@@ -667,23 +750,132 @@ function OverviewContent({
 
 interface ImportsContentProps {
   selectedFiles: SelectedImportFile[];
+  analyzedFiles: ImportFileAnalysis[];
   isSelectingFiles: boolean;
+  isAnalyzingFiles: boolean;
   error: string | null;
   onSelectFiles: () => Promise<void>;
+  onAnalyzeFiles: () => Promise<void>;
   onRemoveFile: (filePath: string) => void;
   onClearFiles: () => void;
 }
 
 function ImportsContent({
   selectedFiles,
+  analyzedFiles,
   isSelectingFiles,
+  isAnalyzingFiles,
   error,
   onSelectFiles,
+  onAnalyzeFiles,
   onRemoveFile,
   onClearFiles,
 }: ImportsContentProps) {
+  const successfulFiles = analyzedFiles.filter(
+    (analysis) => analysis.status === 'ready',
+  );
+
+  const filesWithError = analyzedFiles.filter(
+    (analysis) => analysis.status === 'error',
+  );
+
+  const totalSheets = successfulFiles.reduce(
+    (total, analysis) =>
+      total + analysis.sheetCount,
+    0,
+  );
+
+  const totalDataRows = successfulFiles.reduce(
+    (fileTotal, analysis) =>
+      fileTotal +
+      analysis.sheets.reduce(
+        (sheetTotal, sheet) =>
+          sheetTotal + sheet.dataRowCount,
+        0,
+      ),
+    0,
+  );
+
   return (
     <div className="dashboard-content">
+      <section className="metrics-grid">
+        <article className="metric-card">
+          <div className="metric-card-header">
+            <span>Arquivos selecionados</span>
+
+            <span className="metric-status metric-status-neutral" />
+          </div>
+
+          <strong className="metric-value">
+            {selectedFiles.length}
+          </strong>
+
+          <span className="metric-description">
+            Relatórios aguardando processamento
+          </span>
+        </article>
+
+        <article className="metric-card">
+          <div className="metric-card-header">
+            <span>Arquivos analisados</span>
+
+            <span
+              className={
+                successfulFiles.length > 0
+                  ? 'metric-status metric-status-positive'
+                  : 'metric-status metric-status-neutral'
+              }
+            />
+          </div>
+
+          <strong className="metric-value">
+            {successfulFiles.length}
+          </strong>
+
+          <span className="metric-description">
+            Arquivos lidos corretamente
+          </span>
+        </article>
+
+        <article className="metric-card">
+          <div className="metric-card-header">
+            <span>Abas encontradas</span>
+
+            <span className="metric-status metric-status-neutral" />
+          </div>
+
+          <strong className="metric-value">
+            {totalSheets}
+          </strong>
+
+          <span className="metric-description">
+            Planilhas internas identificadas
+          </span>
+        </article>
+
+        <article className="metric-card">
+          <div className="metric-card-header">
+            <span>Linhas de dados</span>
+
+            <span
+              className={
+                filesWithError.length > 0
+                  ? 'metric-status metric-status-warning'
+                  : 'metric-status metric-status-neutral'
+              }
+            />
+          </div>
+
+          <strong className="metric-value">
+            {totalDataRows.toLocaleString('pt-BR')}
+          </strong>
+
+          <span className="metric-description">
+            Desconsiderando os cabeçalhos
+          </span>
+        </article>
+      </section>
+
       <section className="dashboard-grid">
         <article className="panel performance-panel">
           <div className="panel-header">
@@ -739,41 +931,55 @@ function ImportsContent({
             </div>
           ) : (
             <div className="steps-list">
-              {selectedFiles.map((file) => (
-                <div
-                  className="step-item"
-                  key={file.path}
-                  title={file.path}
-                >
-                  <span className="step-number">
-                    {file.extension
-                      .toUpperCase()
-                      .slice(0, 4) || 'ARQ'}
-                  </span>
+              {selectedFiles.map((file) => {
+                const analysis =
+                  analyzedFiles.find(
+                    (item) =>
+                      item.file.path === file.path,
+                  );
 
-                  <span className="step-information">
-                    <strong>
-                      {file.name}
-                    </strong>
-
-                    <span>
-                      {formatFileSize(file.size)}
-                      {' · '}
-                      {file.extension.toUpperCase()}
-                    </span>
-                  </span>
-
-                  <button
-                    className="text-button"
-                    type="button"
-                    onClick={() =>
-                      onRemoveFile(file.path)
-                    }
+                return (
+                  <div
+                    className="step-item"
+                    key={file.path}
+                    title={file.path}
                   >
-                    Remover
-                  </button>
-                </div>
-              ))}
+                    <span className="step-number">
+                      {file.extension
+                        .toUpperCase()
+                        .slice(0, 4) || 'ARQ'}
+                    </span>
+
+                    <span className="step-information">
+                      <strong>
+                        {file.name}
+                      </strong>
+
+                      <span>
+                        {formatFileSize(file.size)}
+                        {' · '}
+                        {file.extension.toUpperCase()}
+                        {analysis?.status ===
+                          'ready' &&
+                          ` · ${analysis.sheetCount} aba(s)`}
+                        {analysis?.status ===
+                          'error' &&
+                          ' · Erro na leitura'}
+                      </span>
+                    </span>
+
+                    <button
+                      className="text-button"
+                      type="button"
+                      onClick={() =>
+                        onRemoveFile(file.path)
+                      }
+                    >
+                      Remover
+                    </button>
+                  </div>
+                );
+              })}
 
               <button
                 className="secondary-button"
@@ -786,6 +992,22 @@ function ImportsContent({
                 {isSelectingFiles
                   ? 'Abrindo seletor...'
                   : 'Adicionar mais arquivos'}
+              </button>
+
+              <button
+                className="primary-button"
+                type="button"
+                disabled={
+                  isAnalyzingFiles ||
+                  selectedFiles.length === 0
+                }
+                onClick={() => {
+                  void onAnalyzeFiles();
+                }}
+              >
+                {isAnalyzingFiles
+                  ? 'Analisando planilhas...'
+                  : 'Analisar arquivos selecionados'}
               </button>
             </div>
           )}
@@ -805,7 +1027,7 @@ function ImportsContent({
           <div className="panel-header">
             <div>
               <span className="panel-eyebrow">
-                Resumo
+                Etapas
               </span>
 
               <h2>
@@ -814,7 +1036,7 @@ function ImportsContent({
             </div>
 
             <span className="alert-count">
-              {selectedFiles.length}
+              {successfulFiles.length}
             </span>
           </div>
 
@@ -848,16 +1070,18 @@ function ImportsContent({
 
               <span className="step-information">
                 <strong>
-                  Identificar relatório
+                  Ler estrutura
                 </strong>
 
                 <span>
-                  Será implementado na próxima etapa.
+                  Identificar abas, linhas e colunas.
                 </span>
               </span>
 
               <span className="step-arrow">
-                —
+                {successfulFiles.length > 0
+                  ? '✓'
+                  : '—'}
               </span>
             </div>
 
@@ -868,11 +1092,31 @@ function ImportsContent({
 
               <span className="step-information">
                 <strong>
-                  Processar dados
+                  Identificar relatório
                 </strong>
 
                 <span>
-                  Ainda não iniciado.
+                  Será implementado posteriormente.
+                </span>
+              </span>
+
+              <span className="step-arrow">
+                —
+              </span>
+            </div>
+
+            <div className="step-item">
+              <span className="step-number">
+                4
+              </span>
+
+              <span className="step-information">
+                <strong>
+                  Salvar no projeto
+                </strong>
+
+                <span>
+                  Banco de dados ainda não configurado.
                 </span>
               </span>
 
@@ -883,6 +1127,176 @@ function ImportsContent({
           </div>
         </article>
       </section>
+
+      {analyzedFiles.length > 0 && (
+        <section className="dashboard-grid">
+          <article className="panel performance-panel">
+            <div className="panel-header">
+              <div>
+                <span className="panel-eyebrow">
+                  Resultado da leitura
+                </span>
+
+                <h2>
+                  Estrutura das planilhas
+                </h2>
+              </div>
+
+              <span className="alert-count">
+                {analyzedFiles.length}
+              </span>
+            </div>
+
+            <div className="steps-list">
+              {analyzedFiles.map((analysis) => (
+                <div
+                  className="step-item"
+                  key={analysis.file.path}
+                >
+                  <span className="step-number">
+                    {analysis.status === 'ready'
+                      ? 'OK'
+                      : '!'}
+                  </span>
+
+                  <span className="step-information">
+                    <strong>
+                      {analysis.file.name}
+                    </strong>
+
+                    <span>
+                      {analysis.status === 'ready'
+                        ? `${analysis.sheetCount} aba(s) identificada(s)`
+                        : analysis.error ??
+                          'Erro desconhecido'}
+                    </span>
+                  </span>
+
+                  <span className="step-arrow">
+                    {analysis.status === 'ready'
+                      ? '✓'
+                      : '×'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="panel alerts-panel">
+            <div className="panel-header">
+              <div>
+                <span className="panel-eyebrow">
+                  Validação
+                </span>
+
+                <h2>
+                  Situação dos arquivos
+                </h2>
+              </div>
+            </div>
+
+            <div className="steps-list">
+              <div className="step-item">
+                <span className="step-number">
+                  OK
+                </span>
+
+                <span className="step-information">
+                  <strong>
+                    Leitura concluída
+                  </strong>
+
+                  <span>
+                    {successfulFiles.length} arquivo(s)
+                    processado(s) corretamente.
+                  </span>
+                </span>
+              </div>
+
+              <div className="step-item">
+                <span className="step-number">
+                  !
+                </span>
+
+                <span className="step-information">
+                  <strong>
+                    Arquivos com erro
+                  </strong>
+
+                  <span>
+                    {filesWithError.length} arquivo(s)
+                    não puderam ser lidos.
+                  </span>
+                </span>
+              </div>
+            </div>
+          </article>
+        </section>
+      )}
+
+      {successfulFiles.map((analysis) => (
+        <section
+          className="panel"
+          key={analysis.file.path}
+        >
+          <div className="panel-header">
+            <div>
+              <span className="panel-eyebrow">
+                Arquivo analisado
+              </span>
+
+              <h2>{analysis.file.name}</h2>
+            </div>
+
+            <span className="alert-count">
+              {analysis.sheetCount}
+            </span>
+          </div>
+
+          <div className="steps-list">
+            {analysis.sheets.map((sheet) => (
+              <div
+                className="step-item"
+                key={
+                  `${analysis.file.path}-` +
+                  `${sheet.name}`
+                }
+              >
+                <span className="step-number">
+                  ABA
+                </span>
+
+                <span className="step-information">
+                  <strong>
+                    {sheet.name}
+                  </strong>
+
+                  <span>
+                    {sheet.dataRowCount.toLocaleString(
+                      'pt-BR',
+                    )}{' '}
+                    linha(s) de dados
+                    {' · '}
+                    {sheet.columnCount}{' '}
+                    coluna(s)
+                  </span>
+
+                  <span>
+                    Cabeçalhos:{' '}
+                    {getVisibleHeaders(
+                      sheet.headers,
+                    )}
+                  </span>
+                </span>
+
+                <span className="step-arrow">
+                  ✓
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
     </div>
   );
 }

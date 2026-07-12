@@ -4,7 +4,10 @@ import {
   dialog,
   ipcMain,
 } from 'electron';
-import { stat } from 'node:fs/promises';
+import {
+  readFile,
+  stat,
+} from 'node:fs/promises';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import * as XLSX from 'xlsx';
@@ -24,15 +27,29 @@ const SUPPORTED_IMPORT_EXTENSIONS = new Set([
   'csv',
 ]);
 
+const MAXIMUM_HEADER_SEARCH_ROWS = 30;
+
 if (started) {
   app.quit();
 }
 
-function getFileExtension(filePath: string): string {
+function getFileExtension(
+  filePath: string,
+): string {
   return path
     .extname(filePath)
     .replace('.', '')
     .toLowerCase();
+}
+
+function getErrorMessage(
+  error: unknown,
+): string {
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  return String(error);
 }
 
 async function createSelectedFileInformation(
@@ -48,30 +65,41 @@ async function createSelectedFileInformation(
   };
 }
 
-async function selectImportFiles(): Promise<SelectImportFilesResult> {
+async function selectImportFiles():
+Promise<SelectImportFilesResult> {
   try {
-    const dialogResult = await dialog.showOpenDialog({
-      title: 'Selecionar relatórios para importação',
-      buttonLabel: 'Selecionar arquivos',
-      properties: [
-        'openFile',
-        'multiSelections',
-      ],
-      filters: [
-        {
-          name: 'Planilhas e relatórios',
-          extensions: [
-            'xlsx',
-            'xls',
-            'csv',
-          ],
-        },
-        {
-          name: 'Todos os arquivos',
-          extensions: ['*'],
-        },
-      ],
-    });
+    const dialogResult =
+      await dialog.showOpenDialog({
+        title:
+          'Selecionar relatórios para importação',
+
+        buttonLabel:
+          'Selecionar arquivos',
+
+        properties: [
+          'openFile',
+          'multiSelections',
+        ],
+
+        filters: [
+          {
+            name:
+              'Planilhas e relatórios',
+
+            extensions: [
+              'xlsx',
+              'xls',
+              'csv',
+            ],
+          },
+          {
+            name:
+              'Todos os arquivos',
+
+            extensions: ['*'],
+          },
+        ],
+      });
 
     if (dialogResult.canceled) {
       return {
@@ -110,29 +138,164 @@ function getCellValueAsText(
   rowIndex: number,
   columnIndex: number,
 ): string {
-  const cellAddress = XLSX.utils.encode_cell({
-    r: rowIndex,
-    c: columnIndex,
-  });
+  const cellAddress =
+    XLSX.utils.encode_cell({
+      r: rowIndex,
+      c: columnIndex,
+    });
 
   const cell = worksheet[cellAddress];
 
-  if (!cell || cell.v === undefined || cell.v === null) {
+  if (
+    !cell ||
+    cell.v === undefined ||
+    cell.v === null
+  ) {
     return '';
   }
 
   if (cell.v instanceof Date) {
-    return cell.v.toLocaleDateString('pt-BR');
+    return cell.v.toLocaleDateString(
+      'pt-BR',
+    );
   }
 
   return String(cell.v).trim();
+}
+
+function countFilledCellsInRow(
+  worksheet: XLSX.WorkSheet,
+  rowIndex: number,
+  startColumn: number,
+  endColumn: number,
+): number {
+  let filledCellCount = 0;
+
+  for (
+    let columnIndex = startColumn;
+    columnIndex <= endColumn;
+    columnIndex += 1
+  ) {
+    const cellValue =
+      getCellValueAsText(
+        worksheet,
+        rowIndex,
+        columnIndex,
+      );
+
+    if (cellValue.length > 0) {
+      filledCellCount += 1;
+    }
+  }
+
+  return filledCellCount;
+}
+
+function findHeaderRowIndex(
+  worksheet: XLSX.WorkSheet,
+  range: XLSX.Range,
+): number {
+  const lastSearchRow = Math.min(
+    range.e.r,
+    range.s.r +
+      MAXIMUM_HEADER_SEARCH_ROWS -
+      1,
+  );
+
+  let bestRowIndex = range.s.r;
+  let bestFilledCellCount = 0;
+
+  for (
+    let rowIndex = range.s.r;
+    rowIndex <= lastSearchRow;
+    rowIndex += 1
+  ) {
+    const filledCellCount =
+      countFilledCellsInRow(
+        worksheet,
+        rowIndex,
+        range.s.c,
+        range.e.c,
+      );
+
+    if (
+      filledCellCount >
+      bestFilledCellCount
+    ) {
+      bestFilledCellCount =
+        filledCellCount;
+
+      bestRowIndex =
+        rowIndex;
+    }
+  }
+
+  return bestRowIndex;
+}
+
+function createUniqueHeaders(
+  worksheet: XLSX.WorkSheet,
+  headerRowIndex: number,
+  startColumn: number,
+  endColumn: number,
+): string[] {
+  const headers: string[] = [];
+  const usedHeaders =
+    new Map<string, number>();
+
+  for (
+    let columnIndex = startColumn;
+    columnIndex <= endColumn;
+    columnIndex += 1
+  ) {
+    const originalHeader =
+      getCellValueAsText(
+        worksheet,
+        headerRowIndex,
+        columnIndex,
+      );
+
+    const baseHeader =
+      originalHeader ||
+      `Coluna ${
+        columnIndex -
+        startColumn +
+        1
+      }`;
+
+    const normalizedHeader =
+      baseHeader.toLowerCase();
+
+    const occurrence =
+      usedHeaders.get(
+        normalizedHeader,
+      ) ?? 0;
+
+    usedHeaders.set(
+      normalizedHeader,
+      occurrence + 1,
+    );
+
+    if (occurrence === 0) {
+      headers.push(baseHeader);
+    } else {
+      headers.push(
+        `${baseHeader} ${
+          occurrence + 1
+        }`,
+      );
+    }
+  }
+
+  return headers;
 }
 
 function analyzeWorksheet(
   sheetName: string,
   worksheet: XLSX.WorkSheet,
 ): ImportSheetSummary {
-  const rangeReference = worksheet['!ref'];
+  const rangeReference =
+    worksheet['!ref'];
 
   if (!rangeReference) {
     return {
@@ -144,42 +307,67 @@ function analyzeWorksheet(
     };
   }
 
-  const range = XLSX.utils.decode_range(
-    rangeReference,
-  );
+  const range =
+    XLSX.utils.decode_range(
+      rangeReference,
+    );
+
+  const headerRowIndex =
+    findHeaderRowIndex(
+      worksheet,
+      range,
+    );
 
   const rowCount =
-    range.e.r - range.s.r + 1;
+    range.e.r -
+    range.s.r +
+    1;
 
   const columnCount =
-    range.e.c - range.s.c + 1;
+    range.e.c -
+    range.s.c +
+    1;
 
-  const headers: string[] = [];
-
-  for (
-    let columnIndex = range.s.c;
-    columnIndex <= range.e.c;
-    columnIndex += 1
-  ) {
-    const headerValue = getCellValueAsText(
+  const headers =
+    createUniqueHeaders(
       worksheet,
-      range.s.r,
-      columnIndex,
+      headerRowIndex,
+      range.s.c,
+      range.e.c,
     );
 
-    headers.push(
-      headerValue ||
-        `Coluna ${columnIndex - range.s.c + 1}`,
+  const dataRowCount =
+    Math.max(
+      range.e.r -
+        headerRowIndex,
+      0,
     );
-  }
 
   return {
     name: sheetName,
     rowCount,
-    dataRowCount: Math.max(rowCount - 1, 0),
+    dataRowCount,
     columnCount,
     headers,
   };
+}
+
+async function readWorkbookFromFile(
+  filePath: string,
+): Promise<XLSX.WorkBook> {
+  const fileBuffer =
+    await readFile(filePath);
+
+  return XLSX.read(
+    fileBuffer,
+    {
+      type: 'buffer',
+      cellDates: true,
+      cellText: true,
+      cellNF: false,
+      cellStyles: false,
+    },
+  );
 }
 
 async function analyzeSingleImportFile(
@@ -200,14 +388,28 @@ async function analyzeSingleImportFile(
 
     return {
       file: {
-        name: path.basename(filePath),
-        path: filePath,
-        extension: getFileExtension(filePath),
-        size: 0,
+        name:
+          path.basename(filePath),
+
+        path:
+          filePath,
+
+        extension:
+          getFileExtension(filePath),
+
+        size:
+          0,
       },
-      status: 'error',
-      sheetCount: 0,
-      sheets: [],
+
+      status:
+        'error',
+
+      sheetCount:
+        0,
+
+      sheets:
+        [],
+
       error:
         'O arquivo não foi encontrado ou não pode ser acessado.',
     };
@@ -219,51 +421,87 @@ async function analyzeSingleImportFile(
     )
   ) {
     return {
-      file: selectedFile,
-      status: 'error',
-      sheetCount: 0,
-      sheets: [],
+      file:
+        selectedFile,
+
+      status:
+        'error',
+
+      sheetCount:
+        0,
+
+      sheets:
+        [],
+
       error:
         'Formato não suportado. Utilize XLSX, XLS ou CSV.',
     };
   }
 
   try {
-    const workbook = XLSX.readFile(filePath, {
-      cellDates: true,
-    });
+    const workbook =
+      await readWorkbookFromFile(
+        filePath,
+      );
 
-    const sheets = workbook.SheetNames.map(
-      (sheetName) => {
-        const worksheet =
-          workbook.Sheets[sheetName];
+    const sheets =
+      workbook.SheetNames.map(
+        (sheetName) => {
+          const worksheet =
+            workbook.Sheets[
+              sheetName
+            ];
 
-        return analyzeWorksheet(
-          sheetName,
-          worksheet,
-        );
-      },
-    );
+          return analyzeWorksheet(
+            sheetName,
+            worksheet,
+          );
+        },
+      );
 
     return {
-      file: selectedFile,
-      status: 'ready',
-      sheetCount: sheets.length,
+      file:
+        selectedFile,
+
+      status:
+        'ready',
+
+      sheetCount:
+        sheets.length,
+
       sheets,
     };
   } catch (error) {
+    const technicalMessage =
+      getErrorMessage(error);
+
     console.error(
       `Erro ao analisar a planilha ${selectedFile.name}:`,
       error,
     );
 
+    const isPasswordProtected =
+      /password|encrypted|encryption/i.test(
+        technicalMessage,
+      );
+
     return {
-      file: selectedFile,
-      status: 'error',
-      sheetCount: 0,
-      sheets: [],
+      file:
+        selectedFile,
+
+      status:
+        'error',
+
+      sheetCount:
+        0,
+
+      sheets:
+        [],
+
       error:
-        'Não foi possível ler o conteúdo desta planilha.',
+        isPasswordProtected
+          ? 'A planilha parece estar protegida ou criptografada.'
+          : `Não foi possível ler a planilha. Detalhe: ${technicalMessage}`,
     };
   }
 }
@@ -277,34 +515,44 @@ async function analyzeImportFiles(
   ) {
     return {
       files: [],
+
       error:
         'Nenhum arquivo foi informado para análise.',
     };
   }
 
-  const validFilePaths = filePaths.filter(
-    (filePath): filePath is string =>
-      typeof filePath === 'string' &&
-      filePath.trim().length > 0,
-  );
+  const validFilePaths =
+    filePaths.filter(
+      (
+        filePath,
+      ): filePath is string =>
+        typeof filePath ===
+          'string' &&
+        filePath.trim().length > 0,
+    );
 
-  if (validFilePaths.length === 0) {
+  if (
+    validFilePaths.length === 0
+  ) {
     return {
       files: [],
+
       error:
         'Os caminhos dos arquivos são inválidos.',
     };
   }
 
-  const uniqueFilePaths = Array.from(
-    new Set(validFilePaths),
-  );
+  const uniqueFilePaths =
+    Array.from(
+      new Set(validFilePaths),
+    );
 
-  const files = await Promise.all(
-    uniqueFilePaths.map(
-      analyzeSingleImportFile,
-    ),
-  );
+  const files =
+    await Promise.all(
+      uniqueFilePaths.map(
+        analyzeSingleImportFile,
+      ),
+    );
 
   return {
     files,
@@ -322,35 +570,65 @@ function registerIpcHandlers() {
     (
       _event,
       filePaths: string[],
-    ) => analyzeImportFiles(filePaths),
+    ) =>
+      analyzeImportFiles(
+        filePaths,
+      ),
   );
 }
 
 function createWindow() {
-  const mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1050,
-    minHeight: 700,
-    autoHideMenuBar: true,
-    backgroundColor: '#070a0f',
-    title: 'Kubo Analytics',
-    show: false,
-    webPreferences: {
-      preload: path.join(
-        __dirname,
-        'preload.js',
-      ),
-      contextIsolation: true,
-      nodeIntegration: false,
+  const mainWindow =
+    new BrowserWindow({
+      width:
+        1440,
+
+      height:
+        900,
+
+      minWidth:
+        1050,
+
+      minHeight:
+        700,
+
+      autoHideMenuBar:
+        true,
+
+      backgroundColor:
+        '#070a0f',
+
+      title:
+        'Kubo Analytics',
+
+      show:
+        false,
+
+      webPreferences: {
+        preload:
+          path.join(
+            __dirname,
+            'preload.js',
+          ),
+
+        contextIsolation:
+          true,
+
+        nodeIntegration:
+          false,
+      },
+    });
+
+  mainWindow.once(
+    'ready-to-show',
+    () => {
+      mainWindow.show();
     },
-  });
+  );
 
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
-  });
-
-  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+  if (
+    MAIN_WINDOW_VITE_DEV_SERVER_URL
+  ) {
     void mainWindow.loadURL(
       MAIN_WINDOW_VITE_DEV_SERVER_URL,
     );
@@ -366,20 +644,33 @@ function createWindow() {
 
 registerIpcHandlers();
 
-void app.whenReady().then(() => {
-  createWindow();
+void app
+  .whenReady()
+  .then(() => {
+    createWindow();
 
-  app.on('activate', () => {
-    if (
-      BrowserWindow.getAllWindows().length === 0
-    ) {
-      createWindow();
-    }
+    app.on(
+      'activate',
+      () => {
+        if (
+          BrowserWindow
+            .getAllWindows()
+            .length === 0
+        ) {
+          createWindow();
+        }
+      },
+    );
   });
-});
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
+app.on(
+  'window-all-closed',
+  () => {
+    if (
+      process.platform !==
+      'darwin'
+    ) {
+      app.quit();
+    }
+  },
+);
