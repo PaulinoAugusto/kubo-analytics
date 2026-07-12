@@ -4,6 +4,7 @@ import {
 } from 'electron';
 
 import {
+  AnalyzeImportFilesResult,
   IPC_CHANNELS,
   KuboElectronAPI,
   SelectImportFilesResult,
@@ -15,6 +16,14 @@ const kuboElectronAPI: KuboElectronAPI = {
       ipcRenderer.invoke(
         IPC_CHANNELS.selectImportFiles,
       ),
+
+  analyzeImportFiles: (
+    filePaths: string[],
+  ): Promise<AnalyzeImportFilesResult> =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.analyzeImportFiles,
+      filePaths,
+    ),
 };
 
 contextBridge.exposeInMainWorld(

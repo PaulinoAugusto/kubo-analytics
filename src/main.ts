@@ -7,15 +7,45 @@ import {
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import started from 'electron-squirrel-startup';
+import * as XLSX from 'xlsx';
 
 import {
+  AnalyzeImportFilesResult,
+  ImportFileAnalysis,
+  ImportSheetSummary,
   IPC_CHANNELS,
-  SelectImportFilesResult,
   SelectedImportFile,
+  SelectImportFilesResult,
 } from './shared/imports';
+
+const SUPPORTED_IMPORT_EXTENSIONS = new Set([
+  'xlsx',
+  'xls',
+  'csv',
+]);
 
 if (started) {
   app.quit();
+}
+
+function getFileExtension(filePath: string): string {
+  return path
+    .extname(filePath)
+    .replace('.', '')
+    .toLowerCase();
+}
+
+async function createSelectedFileInformation(
+  filePath: string,
+): Promise<SelectedImportFile> {
+  const fileInformation = await stat(filePath);
+
+  return {
+    name: path.basename(filePath),
+    path: filePath,
+    extension: getFileExtension(filePath),
+    size: fileInformation.size,
+  };
 }
 
 async function selectImportFiles(): Promise<SelectImportFilesResult> {
@@ -50,20 +80,10 @@ async function selectImportFiles(): Promise<SelectImportFilesResult> {
       };
     }
 
-    const files: SelectedImportFile[] = await Promise.all(
-      dialogResult.filePaths.map(async (filePath) => {
-        const fileInformation = await stat(filePath);
-
-        return {
-          name: path.basename(filePath),
-          path: filePath,
-          extension: path
-            .extname(filePath)
-            .replace('.', '')
-            .toLowerCase(),
-          size: fileInformation.size,
-        };
-      }),
+    const files = await Promise.all(
+      dialogResult.filePaths.map(
+        createSelectedFileInformation,
+      ),
     );
 
     return {
@@ -85,10 +105,224 @@ async function selectImportFiles(): Promise<SelectImportFilesResult> {
   }
 }
 
+function getCellValueAsText(
+  worksheet: XLSX.WorkSheet,
+  rowIndex: number,
+  columnIndex: number,
+): string {
+  const cellAddress = XLSX.utils.encode_cell({
+    r: rowIndex,
+    c: columnIndex,
+  });
+
+  const cell = worksheet[cellAddress];
+
+  if (!cell || cell.v === undefined || cell.v === null) {
+    return '';
+  }
+
+  if (cell.v instanceof Date) {
+    return cell.v.toLocaleDateString('pt-BR');
+  }
+
+  return String(cell.v).trim();
+}
+
+function analyzeWorksheet(
+  sheetName: string,
+  worksheet: XLSX.WorkSheet,
+): ImportSheetSummary {
+  const rangeReference = worksheet['!ref'];
+
+  if (!rangeReference) {
+    return {
+      name: sheetName,
+      rowCount: 0,
+      dataRowCount: 0,
+      columnCount: 0,
+      headers: [],
+    };
+  }
+
+  const range = XLSX.utils.decode_range(
+    rangeReference,
+  );
+
+  const rowCount =
+    range.e.r - range.s.r + 1;
+
+  const columnCount =
+    range.e.c - range.s.c + 1;
+
+  const headers: string[] = [];
+
+  for (
+    let columnIndex = range.s.c;
+    columnIndex <= range.e.c;
+    columnIndex += 1
+  ) {
+    const headerValue = getCellValueAsText(
+      worksheet,
+      range.s.r,
+      columnIndex,
+    );
+
+    headers.push(
+      headerValue ||
+        `Coluna ${columnIndex - range.s.c + 1}`,
+    );
+  }
+
+  return {
+    name: sheetName,
+    rowCount,
+    dataRowCount: Math.max(rowCount - 1, 0),
+    columnCount,
+    headers,
+  };
+}
+
+async function analyzeSingleImportFile(
+  filePath: string,
+): Promise<ImportFileAnalysis> {
+  let selectedFile: SelectedImportFile;
+
+  try {
+    selectedFile =
+      await createSelectedFileInformation(
+        filePath,
+      );
+  } catch (error) {
+    console.error(
+      `Não foi possível acessar o arquivo ${filePath}:`,
+      error,
+    );
+
+    return {
+      file: {
+        name: path.basename(filePath),
+        path: filePath,
+        extension: getFileExtension(filePath),
+        size: 0,
+      },
+      status: 'error',
+      sheetCount: 0,
+      sheets: [],
+      error:
+        'O arquivo não foi encontrado ou não pode ser acessado.',
+    };
+  }
+
+  if (
+    !SUPPORTED_IMPORT_EXTENSIONS.has(
+      selectedFile.extension,
+    )
+  ) {
+    return {
+      file: selectedFile,
+      status: 'error',
+      sheetCount: 0,
+      sheets: [],
+      error:
+        'Formato não suportado. Utilize XLSX, XLS ou CSV.',
+    };
+  }
+
+  try {
+    const workbook = XLSX.readFile(filePath, {
+      cellDates: true,
+    });
+
+    const sheets = workbook.SheetNames.map(
+      (sheetName) => {
+        const worksheet =
+          workbook.Sheets[sheetName];
+
+        return analyzeWorksheet(
+          sheetName,
+          worksheet,
+        );
+      },
+    );
+
+    return {
+      file: selectedFile,
+      status: 'ready',
+      sheetCount: sheets.length,
+      sheets,
+    };
+  } catch (error) {
+    console.error(
+      `Erro ao analisar a planilha ${selectedFile.name}:`,
+      error,
+    );
+
+    return {
+      file: selectedFile,
+      status: 'error',
+      sheetCount: 0,
+      sheets: [],
+      error:
+        'Não foi possível ler o conteúdo desta planilha.',
+    };
+  }
+}
+
+async function analyzeImportFiles(
+  filePaths: string[],
+): Promise<AnalyzeImportFilesResult> {
+  if (
+    !Array.isArray(filePaths) ||
+    filePaths.length === 0
+  ) {
+    return {
+      files: [],
+      error:
+        'Nenhum arquivo foi informado para análise.',
+    };
+  }
+
+  const validFilePaths = filePaths.filter(
+    (filePath): filePath is string =>
+      typeof filePath === 'string' &&
+      filePath.trim().length > 0,
+  );
+
+  if (validFilePaths.length === 0) {
+    return {
+      files: [],
+      error:
+        'Os caminhos dos arquivos são inválidos.',
+    };
+  }
+
+  const uniqueFilePaths = Array.from(
+    new Set(validFilePaths),
+  );
+
+  const files = await Promise.all(
+    uniqueFilePaths.map(
+      analyzeSingleImportFile,
+    ),
+  );
+
+  return {
+    files,
+  };
+}
+
 function registerIpcHandlers() {
   ipcMain.handle(
     IPC_CHANNELS.selectImportFiles,
     selectImportFiles,
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.analyzeImportFiles,
+    (
+      _event,
+      filePaths: string[],
+    ) => analyzeImportFiles(filePaths),
   );
 }
 
@@ -103,7 +337,10 @@ function createWindow() {
     title: 'Kubo Analytics',
     show: false,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: path.join(
+        __dirname,
+        'preload.js',
+      ),
       contextIsolation: true,
       nodeIntegration: false,
     },
@@ -133,7 +370,9 @@ void app.whenReady().then(() => {
   createWindow();
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (
+      BrowserWindow.getAllWindows().length === 0
+    ) {
       createWindow();
     }
   });
