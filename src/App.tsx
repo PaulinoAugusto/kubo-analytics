@@ -133,12 +133,21 @@ function formatFileSize(sizeInBytes: number): string {
   return `${sizeInMegabytes.toFixed(2)} MB`;
 }
 
+function formatConfidence(confidence: number): string {
+  const percentage = Math.round(
+    Math.max(0, Math.min(confidence, 1)) * 100,
+  );
+
+  return `${percentage}%`;
+}
+
 function getVisibleHeaders(headers: string[]): string {
   if (headers.length === 0) {
     return 'Nenhum cabeçalho identificado';
   }
 
   const maximumVisibleHeaders = 8;
+
   const visibleHeaders = headers.slice(
     0,
     maximumVisibleHeaders,
@@ -313,7 +322,9 @@ function App() {
     <div className="application-shell">
       <aside className="sidebar">
         <div className="sidebar-header">
-          <div className="brand-mark">K</div>
+          <div className="brand-mark">
+            K
+          </div>
 
           <div className="brand-information">
             <strong>KUBO</strong>
@@ -372,7 +383,9 @@ function App() {
                   {item.abbreviation}
                 </span>
 
-                <span>{item.label}</span>
+                <span>
+                  {item.label}
+                </span>
               </button>
             ))}
 
@@ -397,7 +410,9 @@ function App() {
                   {item.abbreviation}
                 </span>
 
-                <span>{item.label}</span>
+                <span>
+                  {item.label}
+                </span>
               </button>
             ))}
         </nav>
@@ -407,7 +422,9 @@ function App() {
             <span className="system-status-indicator" />
 
             <div>
-              <strong>Sistema local</strong>
+              <strong>
+                Sistema local
+              </strong>
 
               <span>
                 Funcionando normalmente
@@ -438,7 +455,9 @@ function App() {
             <button
               className="secondary-button"
               type="button"
-              onClick={() => openSection('ai')}
+              onClick={() =>
+                openSection('ai')
+              }
             >
               Abrir análise da IA
             </button>
@@ -506,7 +525,9 @@ function OverviewContent({
             key={metric.title}
           >
             <div className="metric-card-header">
-              <span>{metric.title}</span>
+              <span>
+                {metric.title}
+              </span>
 
               <span
                 className={
@@ -589,7 +610,9 @@ function OverviewContent({
                 Monitoramento
               </span>
 
-              <h2>Alertas críticos</h2>
+              <h2>
+                Alertas críticos
+              </h2>
             </div>
 
             <span className="alert-count">
@@ -772,18 +795,35 @@ function ImportsContent({
   onClearFiles,
 }: ImportsContentProps) {
   const successfulFiles = analyzedFiles.filter(
-    (analysis) => analysis.status === 'ready',
+    (analysis) =>
+      analysis.status === 'ready',
   );
 
   const filesWithError = analyzedFiles.filter(
-    (analysis) => analysis.status === 'error',
+    (analysis) =>
+      analysis.status === 'error',
   );
 
-  const totalSheets = successfulFiles.reduce(
-    (total, analysis) =>
-      total + analysis.sheetCount,
-    0,
-  );
+  const allAnalyzedSheets =
+    successfulFiles.flatMap(
+      (analysis) => analysis.sheets,
+    );
+
+  const identifiedSheets =
+    allAnalyzedSheets.filter(
+      (sheet) =>
+        sheet.identification.reportType !==
+        'unknown',
+    );
+
+  const unidentifiedSheets =
+    allAnalyzedSheets.filter(
+      (sheet) =>
+        sheet.identification.reportType ===
+        'unknown',
+    );
+
+  const totalSheets = allAnalyzedSheets.length;
 
   const totalDataRows = successfulFiles.reduce(
     (fileTotal, analysis) =>
@@ -801,7 +841,9 @@ function ImportsContent({
       <section className="metrics-grid">
         <article className="metric-card">
           <div className="metric-card-header">
-            <span>Arquivos selecionados</span>
+            <span>
+              Arquivos selecionados
+            </span>
 
             <span className="metric-status metric-status-neutral" />
           </div>
@@ -817,7 +859,9 @@ function ImportsContent({
 
         <article className="metric-card">
           <div className="metric-card-header">
-            <span>Arquivos analisados</span>
+            <span>
+              Arquivos analisados
+            </span>
 
             <span
               className={
@@ -839,27 +883,38 @@ function ImportsContent({
 
         <article className="metric-card">
           <div className="metric-card-header">
-            <span>Abas encontradas</span>
+            <span>
+              Relatórios identificados
+            </span>
 
-            <span className="metric-status metric-status-neutral" />
+            <span
+              className={
+                identifiedSheets.length > 0
+                  ? 'metric-status metric-status-positive'
+                  : 'metric-status metric-status-neutral'
+              }
+            />
           </div>
 
           <strong className="metric-value">
-            {totalSheets}
+            {identifiedSheets.length}
           </strong>
 
           <span className="metric-description">
-            Planilhas internas identificadas
+            Tipos de relatório reconhecidos
           </span>
         </article>
 
         <article className="metric-card">
           <div className="metric-card-header">
-            <span>Linhas de dados</span>
+            <span>
+              Linhas de dados
+            </span>
 
             <span
               className={
-                filesWithError.length > 0
+                filesWithError.length > 0 ||
+                unidentifiedSheets.length > 0
                   ? 'metric-status metric-status-warning'
                   : 'metric-status metric-status-neutral'
               }
@@ -867,7 +922,9 @@ function ImportsContent({
           </div>
 
           <strong className="metric-value">
-            {totalDataRows.toLocaleString('pt-BR')}
+            {totalDataRows.toLocaleString(
+              'pt-BR',
+            )}
           </strong>
 
           <span className="metric-description">
@@ -938,6 +995,13 @@ function ImportsContent({
                       item.file.path === file.path,
                   );
 
+                const primaryIdentification =
+                  analysis?.sheets.find(
+                    (sheet) =>
+                      sheet.identification
+                        .reportType !== 'unknown',
+                  )?.identification;
+
                 return (
                   <div
                     className="step-item"
@@ -959,13 +1023,27 @@ function ImportsContent({
                         {formatFileSize(file.size)}
                         {' · '}
                         {file.extension.toUpperCase()}
+
                         {analysis?.status ===
                           'ready' &&
                           ` · ${analysis.sheetCount} aba(s)`}
+
                         {analysis?.status ===
                           'error' &&
                           ' · Erro na leitura'}
                       </span>
+
+                      {primaryIdentification && (
+                        <span>
+                          {primaryIdentification.label}
+                          {' · '}
+                          Confiança:{' '}
+                          {formatConfidence(
+                            primaryIdentification
+                              .confidence,
+                          )}
+                        </span>
+                      )}
                     </span>
 
                     <button
@@ -1036,7 +1114,7 @@ function ImportsContent({
             </div>
 
             <span className="alert-count">
-              {successfulFiles.length}
+              {identifiedSheets.length}
             </span>
           </div>
 
@@ -1096,12 +1174,16 @@ function ImportsContent({
                 </strong>
 
                 <span>
-                  Será implementado posteriormente.
+                  {identifiedSheets.length > 0
+                    ? `${identifiedSheets.length} relatório(s) reconhecido(s).`
+                    : 'Nenhum relatório reconhecido.'}
                 </span>
               </span>
 
               <span className="step-arrow">
-                —
+                {identifiedSheets.length > 0
+                  ? '✓'
+                  : '—'}
               </span>
             </div>
 
@@ -1207,8 +1289,43 @@ function ImportsContent({
                   </strong>
 
                   <span>
-                    {successfulFiles.length} arquivo(s)
-                    processado(s) corretamente.
+                    {successfulFiles.length}{' '}
+                    arquivo(s) processado(s)
+                    corretamente.
+                  </span>
+                </span>
+              </div>
+
+              <div className="step-item">
+                <span className="step-number">
+                  ID
+                </span>
+
+                <span className="step-information">
+                  <strong>
+                    Relatórios reconhecidos
+                  </strong>
+
+                  <span>
+                    {identifiedSheets.length}{' '}
+                    tipo(s) identificado(s).
+                  </span>
+                </span>
+              </div>
+
+              <div className="step-item">
+                <span className="step-number">
+                  ?
+                </span>
+
+                <span className="step-information">
+                  <strong>
+                    Não identificados
+                  </strong>
+
+                  <span>
+                    {unidentifiedSheets.length}{' '}
+                    aba(s) ainda sem classificação.
                   </span>
                 </span>
               </div>
@@ -1224,8 +1341,8 @@ function ImportsContent({
                   </strong>
 
                   <span>
-                    {filesWithError.length} arquivo(s)
-                    não puderam ser lidos.
+                    {filesWithError.length}{' '}
+                    arquivo(s) não puderam ser lidos.
                   </span>
                 </span>
               </div>
@@ -1245,7 +1362,9 @@ function ImportsContent({
                 Arquivo analisado
               </span>
 
-              <h2>{analysis.file.name}</h2>
+              <h2>
+                {analysis.file.name}
+              </h2>
             </div>
 
             <span className="alert-count">
@@ -1254,49 +1373,119 @@ function ImportsContent({
           </div>
 
           <div className="steps-list">
-            {analysis.sheets.map((sheet) => (
-              <div
-                className="step-item"
-                key={
-                  `${analysis.file.path}-` +
-                  `${sheet.name}`
-                }
-              >
-                <span className="step-number">
-                  ABA
-                </span>
+            {analysis.sheets.map((sheet) => {
+              const isIdentified =
+                sheet.identification.reportType !==
+                'unknown';
 
-                <span className="step-information">
-                  <strong>
-                    {sheet.name}
-                  </strong>
-
-                  <span>
-                    {sheet.dataRowCount.toLocaleString(
-                      'pt-BR',
-                    )}{' '}
-                    linha(s) de dados
-                    {' · '}
-                    {sheet.columnCount}{' '}
-                    coluna(s)
+              return (
+                <div
+                  className="step-item"
+                  key={
+                    `${analysis.file.path}-` +
+                    `${sheet.name}`
+                  }
+                >
+                  <span className="step-number">
+                    {isIdentified
+                      ? 'ID'
+                      : 'ABA'}
                   </span>
 
-                  <span>
-                    Cabeçalhos:{' '}
-                    {getVisibleHeaders(
-                      sheet.headers,
-                    )}
-                  </span>
-                </span>
+                  <span className="step-information">
+                    <strong>
+                      {sheet.name}
+                    </strong>
 
-                <span className="step-arrow">
-                  ✓
-                </span>
-              </div>
-            ))}
+                    <span>
+                      {sheet.dataRowCount.toLocaleString(
+                        'pt-BR',
+                      )}{' '}
+                      linha(s) de dados
+                      {' · '}
+                      {sheet.columnCount}{' '}
+                      coluna(s)
+                    </span>
+
+                    <span>
+                      Identificação:{' '}
+                      {sheet.identification.label}
+                    </span>
+
+                    <span>
+                      Confiança:{' '}
+                      {formatConfidence(
+                        sheet.identification
+                          .confidence,
+                      )}
+                    </span>
+
+                    <span>
+                      Cabeçalhos:{' '}
+                      {getVisibleHeaders(
+                        sheet.headers,
+                      )}
+                    </span>
+                  </span>
+
+                  <span className="step-arrow">
+                    {isIdentified
+                      ? '✓'
+                      : '?'}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </section>
       ))}
+
+      {totalSheets > 0 && (
+        <section className="panel">
+          <div className="panel-header">
+            <div>
+              <span className="panel-eyebrow">
+                Resumo da classificação
+              </span>
+
+              <h2>
+                Identificação automática
+              </h2>
+            </div>
+
+            <span className="alert-count">
+              {totalSheets}
+            </span>
+          </div>
+
+          <div className="steps-list">
+            <div className="step-item">
+              <span className="step-number">
+                ID
+              </span>
+
+              <span className="step-information">
+                <strong>
+                  Relatórios reconhecidos
+                </strong>
+
+                <span>
+                  {identifiedSheets.length} de{' '}
+                  {totalSheets} aba(s) reconhecida(s)
+                  automaticamente.
+                </span>
+              </span>
+
+              <span className="step-arrow">
+                {identifiedSheets.length ===
+                totalSheets
+                  ? '✓'
+                  : '—'}
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -1358,7 +1547,8 @@ function SectionPlaceholder({
     return null;
   }
 
-  const sectionContent = content[activeSection];
+  const sectionContent =
+    content[activeSection];
 
   return (
     <section className="section-placeholder">
@@ -1370,9 +1560,13 @@ function SectionPlaceholder({
         Módulo em preparação
       </span>
 
-      <h2>{title}</h2>
+      <h2>
+        {title}
+      </h2>
 
-      <p>{sectionContent.message}</p>
+      <p>
+        {sectionContent.message}
+      </p>
 
       <span className="development-label">
         Estrutura visual concluída
