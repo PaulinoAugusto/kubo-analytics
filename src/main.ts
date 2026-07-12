@@ -15,6 +15,11 @@ import * as XLSX from 'xlsx';
 import { detectImportReport } from './services/reportDetection';
 import { parseShopeeBalanceWorksheet } from './services/shopeeBalanceParser';
 
+import {
+  closeDatabase,
+  initializeDatabase,
+} from './services/database';
+
 import type {
   AnalyzeImportFilesResult,
   ImportFileAnalysis,
@@ -773,6 +778,8 @@ registerIpcHandlers();
 void app
   .whenReady()
   .then(() => {
+    initializeDatabase();
+
     createWindow();
 
     app.on(
@@ -787,16 +794,18 @@ void app
         }
       },
     );
-  });
-
-app.on(
-  'window-all-closed',
+    app.on(
+  'before-quit',
   () => {
-    if (
-      process.platform !==
-      'darwin'
-    ) {
-      app.quit();
-    }
+    closeDatabase();
   },
 );
+  })
+  .catch((error) => {
+    console.error(
+      'Não foi possível iniciar o aplicativo:',
+      error,
+    );
+
+    app.quit();
+  });
