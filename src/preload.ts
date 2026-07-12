@@ -3,11 +3,16 @@ import {
   ipcRenderer,
 } from 'electron';
 
-import {
+import type {
   AnalyzeImportFilesResult,
-  IPC_CHANNELS,
   KuboElectronAPI,
+  ParseShopeeBalanceRequest,
+  ParseShopeeBalanceResponse,
   SelectImportFilesResult,
+} from './shared/imports';
+
+import {
+  IPC_CHANNELS,
 } from './shared/imports';
 
 const kuboElectronAPI: KuboElectronAPI = {
@@ -23,6 +28,14 @@ const kuboElectronAPI: KuboElectronAPI = {
     ipcRenderer.invoke(
       IPC_CHANNELS.analyzeImportFiles,
       filePaths,
+    ),
+
+  parseShopeeBalanceReport: (
+    request: ParseShopeeBalanceRequest,
+  ): Promise<ParseShopeeBalanceResponse> =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.parseShopeeBalanceReport,
+      request,
     ),
 };
 

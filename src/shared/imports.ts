@@ -1,6 +1,8 @@
 export const IPC_CHANNELS = {
   selectImportFiles: 'imports:select-files',
   analyzeImportFiles: 'imports:analyze-files',
+  parseShopeeBalanceReport:
+    'imports:parse-shopee-balance-report',
 } as const;
 
 export type MarketplaceId =
@@ -98,6 +100,16 @@ export interface ShopeeBalanceParseResult {
   errors: string[];
 }
 
+export interface ParseShopeeBalanceRequest {
+  filePath: string;
+  sheetName: string;
+}
+
+export interface ParseShopeeBalanceResponse {
+  result: ShopeeBalanceParseResult | null;
+  error?: string;
+}
+
 export interface KuboElectronAPI {
   selectImportFiles:
     () => Promise<SelectImportFilesResult>;
@@ -105,4 +117,8 @@ export interface KuboElectronAPI {
   analyzeImportFiles: (
     filePaths: string[],
   ) => Promise<AnalyzeImportFilesResult>;
+
+  parseShopeeBalanceReport: (
+    request: ParseShopeeBalanceRequest,
+  ) => Promise<ParseShopeeBalanceResponse>;
 }

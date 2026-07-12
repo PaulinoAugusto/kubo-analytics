@@ -13,11 +13,14 @@ import started from 'electron-squirrel-startup';
 import * as XLSX from 'xlsx';
 
 import { detectImportReport } from './services/reportDetection';
+import { parseShopeeBalanceWorksheet } from './services/shopeeBalanceParser';
 
 import type {
   AnalyzeImportFilesResult,
   ImportFileAnalysis,
   ImportSheetSummary,
+  ParseShopeeBalanceRequest,
+  ParseShopeeBalanceResponse,
   SelectedImportFile,
   SelectImportFilesResult,
 } from './shared/imports';
@@ -60,14 +63,12 @@ function getErrorMessage(
 async function createSelectedFileInformation(
   filePath: string,
 ): Promise<SelectedImportFile> {
-  const fileInformation =
-    await stat(filePath);
+  const fileInformation = await stat(filePath);
 
   return {
     name: path.basename(filePath),
     path: filePath,
-    extension:
-      getFileExtension(filePath),
+    extension: getFileExtension(filePath),
     size: fileInformation.size,
   };
 }
@@ -115,12 +116,11 @@ Promise<SelectImportFilesResult> {
       };
     }
 
-    const files =
-      await Promise.all(
-        dialogResult.filePaths.map(
-          createSelectedFileInformation,
-        ),
-      );
+    const files = await Promise.all(
+      dialogResult.filePaths.map(
+        createSelectedFileInformation,
+      ),
+    );
 
     return {
       canceled: false,
@@ -152,8 +152,7 @@ function getCellValueAsText(
       c: columnIndex,
     });
 
-  const cell =
-    worksheet[cellAddress];
+  const cell = worksheet[cellAddress];
 
   if (
     !cell ||
@@ -586,6 +585,110 @@ async function analyzeImportFiles(
   };
 }
 
+async function parseShopeeBalanceReport(
+  request: ParseShopeeBalanceRequest,
+): Promise<ParseShopeeBalanceResponse> {
+  if (
+    !request ||
+    typeof request !== 'object'
+  ) {
+    return {
+      result: null,
+      error:
+        'A solicitação de processamento é inválida.',
+    };
+  }
+
+  const filePath =
+    typeof request.filePath === 'string'
+      ? request.filePath.trim()
+      : '';
+
+  const sheetName =
+    typeof request.sheetName === 'string'
+      ? request.sheetName.trim()
+      : '';
+
+  if (!filePath) {
+    return {
+      result: null,
+      error:
+        'O caminho do arquivo não foi informado.',
+    };
+  }
+
+  if (!sheetName) {
+    return {
+      result: null,
+      error:
+        'O nome da aba não foi informado.',
+    };
+  }
+
+  const extension =
+    getFileExtension(filePath);
+
+  if (
+    !SUPPORTED_IMPORT_EXTENSIONS.has(
+      extension,
+    )
+  ) {
+    return {
+      result: null,
+      error:
+        'Formato não suportado. Utilize XLSX, XLS ou CSV.',
+    };
+  }
+
+  try {
+    const workbook =
+      await readWorkbookFromFile(
+        filePath,
+      );
+
+    const worksheet =
+      workbook.Sheets[sheetName];
+
+    if (!worksheet) {
+      return {
+        result: null,
+        error:
+          `A aba "${sheetName}" não foi encontrada no arquivo.`,
+      };
+    }
+
+    const result =
+      parseShopeeBalanceWorksheet(
+        worksheet,
+      );
+
+    return {
+      result,
+    };
+  } catch (error) {
+    const technicalMessage =
+      getErrorMessage(error);
+
+    console.error(
+      'Erro ao processar o relatório de transações da Shopee:',
+      error,
+    );
+
+    const isPasswordProtected =
+      /password|encrypted|encryption/i.test(
+        technicalMessage,
+      );
+
+    return {
+      result: null,
+      error:
+        isPasswordProtected
+          ? 'A planilha parece estar protegida ou criptografada.'
+          : `Não foi possível processar o relatório. Detalhe: ${technicalMessage}`,
+    };
+  }
+}
+
 function registerIpcHandlers() {
   ipcMain.handle(
     IPC_CHANNELS.selectImportFiles,
@@ -600,6 +703,17 @@ function registerIpcHandlers() {
     ) =>
       analyzeImportFiles(
         filePaths,
+      ),
+  );
+
+  ipcMain.handle(
+    IPC_CHANNELS.parseShopeeBalanceReport,
+    (
+      _event,
+      request: ParseShopeeBalanceRequest,
+    ) =>
+      parseShopeeBalanceReport(
+        request,
       ),
   );
 }
