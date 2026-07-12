@@ -12,13 +12,21 @@ import path from 'node:path';
 import started from 'electron-squirrel-startup';
 import * as XLSX from 'xlsx';
 
+import {
+  closeDatabase,
+  getDatabaseHealthReport,
+  initializeDatabase,
+} from './services/database';
 import { detectImportReport } from './services/reportDetection';
 import { parseShopeeBalanceWorksheet } from './services/shopeeBalanceParser';
 
+import type {
+  DatabaseHealthResponse,
+} from './shared/database';
+
 import {
-  closeDatabase,
-  initializeDatabase,
-} from './services/database';
+  DATABASE_IPC_CHANNELS,
+} from './shared/databaseApi';
 
 import type {
   AnalyzeImportFilesResult,
@@ -68,13 +76,21 @@ function getErrorMessage(
 async function createSelectedFileInformation(
   filePath: string,
 ): Promise<SelectedImportFile> {
-  const fileInformation = await stat(filePath);
+  const fileInformation =
+    await stat(filePath);
 
   return {
-    name: path.basename(filePath),
-    path: filePath,
-    extension: getFileExtension(filePath),
-    size: fileInformation.size,
+    name:
+      path.basename(filePath),
+
+    path:
+      filePath,
+
+    extension:
+      getFileExtension(filePath),
+
+    size:
+      fileInformation.size,
   };
 }
 
@@ -121,11 +137,12 @@ Promise<SelectImportFilesResult> {
       };
     }
 
-    const files = await Promise.all(
-      dialogResult.filePaths.map(
-        createSelectedFileInformation,
-      ),
-    );
+    const files =
+      await Promise.all(
+        dialogResult.filePaths.map(
+          createSelectedFileInformation,
+        ),
+      );
 
     return {
       canceled: false,
@@ -157,7 +174,8 @@ function getCellValueAsText(
       c: columnIndex,
     });
 
-  const cell = worksheet[cellAddress];
+  const cell =
+    worksheet[cellAddress];
 
   if (
     !cell ||
@@ -208,14 +226,17 @@ function findHeaderRowIndex(
   worksheet: XLSX.WorkSheet,
   range: XLSX.Range,
 ): number {
-  const lastSearchRow = Math.min(
-    range.e.r,
-    range.s.r +
-      MAXIMUM_HEADER_SEARCH_ROWS -
-      1,
-  );
+  const lastSearchRow =
+    Math.min(
+      range.e.r,
+      range.s.r +
+        MAXIMUM_HEADER_SEARCH_ROWS -
+        1,
+    );
 
-  let bestRowIndex = range.s.r;
+  let bestRowIndex =
+    range.s.r;
+
   let bestFilledCellCount = 0;
 
   for (
@@ -291,7 +312,9 @@ function createUniqueHeaders(
     );
 
     if (occurrence === 0) {
-      headers.push(baseHeader);
+      headers.push(
+        baseHeader,
+      );
     } else {
       headers.push(
         `${baseHeader} ${
@@ -314,11 +337,21 @@ function analyzeWorksheet(
 
   if (!rangeReference) {
     return {
-      name: sheetName,
-      rowCount: 0,
-      dataRowCount: 0,
-      columnCount: 0,
-      headers: [],
+      name:
+        sheetName,
+
+      rowCount:
+        0,
+
+      dataRowCount:
+        0,
+
+      columnCount:
+        0,
+
+      headers:
+        [],
+
       identification:
         detectImportReport({
           fileName,
@@ -372,11 +405,17 @@ function analyzeWorksheet(
     });
 
   return {
-    name: sheetName,
+    name:
+      sheetName,
+
     rowCount,
+
     dataRowCount,
+
     columnCount,
+
     headers,
+
     identification,
   };
 }
@@ -390,11 +429,20 @@ async function readWorkbookFromFile(
   return XLSX.read(
     fileBuffer,
     {
-      type: 'buffer',
-      cellDates: true,
-      cellText: true,
-      cellNF: false,
-      cellStyles: false,
+      type:
+        'buffer',
+
+      cellDates:
+        true,
+
+      cellText:
+        true,
+
+      cellNF:
+        false,
+
+      cellStyles:
+        false,
     },
   );
 }
@@ -541,11 +589,14 @@ async function analyzeImportFiles(
   filePaths: string[],
 ): Promise<AnalyzeImportFilesResult> {
   if (
-    !Array.isArray(filePaths) ||
+    !Array.isArray(
+      filePaths,
+    ) ||
     filePaths.length === 0
   ) {
     return {
-      files: [],
+      files:
+        [],
 
       error:
         'Nenhum arquivo foi informado para análise.',
@@ -559,14 +610,16 @@ async function analyzeImportFiles(
       ): filePath is string =>
         typeof filePath ===
           'string' &&
-        filePath.trim().length > 0,
+        filePath.trim().length >
+          0,
     );
 
   if (
     validFilePaths.length === 0
   ) {
     return {
-      files: [],
+      files:
+        [],
 
       error:
         'Os caminhos dos arquivos são inválidos.',
@@ -575,7 +628,9 @@ async function analyzeImportFiles(
 
   const uniqueFilePaths =
     Array.from(
-      new Set(validFilePaths),
+      new Set(
+        validFilePaths,
+      ),
     );
 
   const files =
@@ -595,28 +650,35 @@ async function parseShopeeBalanceReport(
 ): Promise<ParseShopeeBalanceResponse> {
   if (
     !request ||
-    typeof request !== 'object'
+    typeof request !==
+      'object'
   ) {
     return {
-      result: null,
+      result:
+        null,
+
       error:
         'A solicitação de processamento é inválida.',
     };
   }
 
   const filePath =
-    typeof request.filePath === 'string'
+    typeof request.filePath ===
+    'string'
       ? request.filePath.trim()
       : '';
 
   const sheetName =
-    typeof request.sheetName === 'string'
+    typeof request.sheetName ===
+    'string'
       ? request.sheetName.trim()
       : '';
 
   if (!filePath) {
     return {
-      result: null,
+      result:
+        null,
+
       error:
         'O caminho do arquivo não foi informado.',
     };
@@ -624,14 +686,18 @@ async function parseShopeeBalanceReport(
 
   if (!sheetName) {
     return {
-      result: null,
+      result:
+        null,
+
       error:
         'O nome da aba não foi informado.',
     };
   }
 
   const extension =
-    getFileExtension(filePath);
+    getFileExtension(
+      filePath,
+    );
 
   if (
     !SUPPORTED_IMPORT_EXTENSIONS.has(
@@ -639,7 +705,9 @@ async function parseShopeeBalanceReport(
     )
   ) {
     return {
-      result: null,
+      result:
+        null,
+
       error:
         'Formato não suportado. Utilize XLSX, XLS ou CSV.',
     };
@@ -652,11 +720,15 @@ async function parseShopeeBalanceReport(
       );
 
     const worksheet =
-      workbook.Sheets[sheetName];
+      workbook.Sheets[
+        sheetName
+      ];
 
     if (!worksheet) {
       return {
-        result: null,
+        result:
+          null,
+
         error:
           `A aba "${sheetName}" não foi encontrada no arquivo.`,
       };
@@ -685,11 +757,39 @@ async function parseShopeeBalanceReport(
       );
 
     return {
-      result: null,
+      result:
+        null,
+
       error:
         isPasswordProtected
           ? 'A planilha parece estar protegida ou criptografada.'
           : `Não foi possível processar o relatório. Detalhe: ${technicalMessage}`,
+    };
+  }
+}
+
+function getDatabaseHealth():
+DatabaseHealthResponse {
+  try {
+    return {
+      report:
+        getDatabaseHealthReport(),
+    };
+  } catch (error) {
+    const technicalMessage =
+      getErrorMessage(error);
+
+    console.error(
+      'Erro ao consultar o diagnóstico do banco:',
+      error,
+    );
+
+    return {
+      report:
+        null,
+
+      error:
+        `Não foi possível consultar o banco de dados. Detalhe: ${technicalMessage}`,
     };
   }
 }
@@ -715,25 +815,47 @@ function registerIpcHandlers() {
     IPC_CHANNELS.parseShopeeBalanceReport,
     (
       _event,
-      request: ParseShopeeBalanceRequest,
+      request:
+        ParseShopeeBalanceRequest,
     ) =>
       parseShopeeBalanceReport(
         request,
       ),
+  );
+
+  ipcMain.handle(
+    DATABASE_IPC_CHANNELS.getHealth,
+    () =>
+      getDatabaseHealth(),
   );
 }
 
 function createWindow() {
   const mainWindow =
     new BrowserWindow({
-      width: 1440,
-      height: 900,
-      minWidth: 1050,
-      minHeight: 700,
-      autoHideMenuBar: true,
-      backgroundColor: '#070a0f',
-      title: 'Kubo Analytics',
-      show: false,
+      width:
+        1440,
+
+      height:
+        900,
+
+      minWidth:
+        1050,
+
+      minHeight:
+        700,
+
+      autoHideMenuBar:
+        true,
+
+      backgroundColor:
+        '#070a0f',
+
+      title:
+        'Kubo Analytics',
+
+      show:
+        false,
 
       webPreferences: {
         preload:
@@ -794,12 +916,6 @@ void app
         }
       },
     );
-    app.on(
-  'before-quit',
-  () => {
-    closeDatabase();
-  },
-);
   })
   .catch((error) => {
     console.error(
@@ -809,3 +925,22 @@ void app
 
     app.quit();
   });
+
+app.on(
+  'window-all-closed',
+  () => {
+    if (
+      process.platform !==
+      'darwin'
+    ) {
+      app.quit();
+    }
+  },
+);
+
+app.on(
+  'before-quit',
+  () => {
+    closeDatabase();
+  },
+);

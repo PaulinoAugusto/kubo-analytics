@@ -1,11 +1,17 @@
 import type {
+  DatabaseElectronAPI,
+} from './shared/databaseApi';
+
+import type {
   KuboElectronAPI,
 } from './shared/imports';
 
-export {};
-
 declare global {
   interface Window {
-    kuboAPI: KuboElectronAPI;
+    kuboAPI:
+      KuboElectronAPI &
+      DatabaseElectronAPI;
   }
 }
+
+export {};

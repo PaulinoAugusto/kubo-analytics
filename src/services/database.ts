@@ -1,15 +1,34 @@
 import {
+  app,
+} from 'electron';
+import {
   DatabaseSync,
 } from 'node:sqlite';
 import path from 'node:path';
 
-import {
-  app,
-} from 'electron';
+import type {
+  DatabaseHealthReport,
+  DatabaseProjectSummary,
+  DatabaseTableHealth,
+} from '../shared/database';
 
 interface DatabaseState {
   connection: DatabaseSync;
   filePath: string;
+}
+
+interface CountQueryResult {
+  count: number | bigint | string;
+}
+
+interface MetadataQueryResult {
+  value: string;
+}
+
+interface ProjectQueryResult {
+  id: number | bigint;
+  name: string;
+  marketplace: string | null;
 }
 
 let databaseState:
@@ -19,6 +38,14 @@ const DATABASE_FILE_NAME =
   'kubo-analytics.db';
 
 const DATABASE_SCHEMA_VERSION = 1;
+
+const EXPECTED_DATABASE_TABLES = [
+  'app_metadata',
+  'projects',
+  'import_batches',
+  'import_sheets',
+  'shopee_balance_transactions',
+] as const;
 
 function createDatabaseSchema(
   database: DatabaseSync,
@@ -174,12 +201,7 @@ function ensureDefaultProject(
         ORDER BY id
         LIMIT 1;
       `)
-      .get() as
-      | {
-          id: number;
-          name: string;
-        }
-      | undefined;
+      .get();
 
   if (existingProject) {
     return;
@@ -209,6 +231,169 @@ function ensureDefaultProject(
       now,
       now,
     );
+}
+
+function convertToNumber(
+  value: unknown,
+): number {
+  if (
+    typeof value === 'number' &&
+    Number.isFinite(value)
+  ) {
+    return value;
+  }
+
+  if (typeof value === 'bigint') {
+    return Number(value);
+  }
+
+  if (typeof value === 'string') {
+    const parsedValue =
+      Number(value);
+
+    if (
+      Number.isFinite(
+        parsedValue,
+      )
+    ) {
+      return parsedValue;
+    }
+  }
+
+  return 0;
+}
+
+function getSchemaVersion(
+  database: DatabaseSync,
+): number {
+  const result =
+    database
+      .prepare(`
+        SELECT
+          value
+        FROM app_metadata
+        WHERE key = 'schema_version'
+        LIMIT 1;
+      `)
+      .get() as
+      | MetadataQueryResult
+      | undefined;
+
+  if (!result) {
+    return 0;
+  }
+
+  return convertToNumber(
+    result.value,
+  );
+}
+
+function getProjectCount(
+  database: DatabaseSync,
+): number {
+  const result =
+    database
+      .prepare(`
+        SELECT
+          COUNT(*) AS count
+        FROM projects;
+      `)
+      .get() as
+      | CountQueryResult
+      | undefined;
+
+  return convertToNumber(
+    result?.count,
+  );
+}
+
+function getDefaultProject(
+  database: DatabaseSync,
+): DatabaseProjectSummary | null {
+  const result =
+    database
+      .prepare(`
+        SELECT
+          id,
+          name,
+          marketplace
+        FROM projects
+        ORDER BY id
+        LIMIT 1;
+      `)
+      .get() as
+      | ProjectQueryResult
+      | undefined;
+
+  if (!result) {
+    return null;
+  }
+
+  return {
+    id:
+      convertToNumber(
+        result.id,
+      ),
+
+    name:
+      result.name,
+
+    marketplace:
+      result.marketplace,
+  };
+}
+
+function getTableHealth(
+  database: DatabaseSync,
+  tableName:
+    typeof EXPECTED_DATABASE_TABLES[number],
+): DatabaseTableHealth {
+  const existingTable =
+    database
+      .prepare(`
+        SELECT
+          name
+        FROM sqlite_master
+        WHERE
+          type = 'table'
+          AND name = ?
+        LIMIT 1;
+      `)
+      .get(
+        tableName,
+      ) as
+      | {
+          name: string;
+        }
+      | undefined;
+
+  if (!existingTable) {
+    return {
+      name: tableName,
+      exists: false,
+      rowCount: 0,
+    };
+  }
+
+  const countResult =
+    database
+      .prepare(`
+        SELECT
+          COUNT(*) AS count
+        FROM "${tableName}";
+      `)
+      .get() as
+      | CountQueryResult
+      | undefined;
+
+  return {
+    name: tableName,
+    exists: true,
+    rowCount:
+      convertToNumber(
+        countResult?.count,
+      ),
+  };
 }
 
 export function initializeDatabase():
@@ -282,6 +467,45 @@ string {
   }
 
   return databaseState.filePath;
+}
+
+export function getDatabaseHealthReport():
+DatabaseHealthReport {
+  const database =
+    getDatabase();
+
+  const filePath =
+    getDatabaseFilePath();
+
+  const tables =
+    EXPECTED_DATABASE_TABLES.map(
+      (tableName) =>
+        getTableHealth(
+          database,
+          tableName,
+        ),
+    );
+
+  return {
+    filePath,
+
+    schemaVersion:
+      getSchemaVersion(
+        database,
+      ),
+
+    projectCount:
+      getProjectCount(
+        database,
+      ),
+
+    defaultProject:
+      getDefaultProject(
+        database,
+      ),
+
+    tables,
+  };
 }
 
 export function closeDatabase() {

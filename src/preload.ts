@@ -4,6 +4,14 @@ import {
 } from 'electron';
 
 import type {
+  DatabaseElectronAPI,
+} from './shared/databaseApi';
+
+import {
+  DATABASE_IPC_CHANNELS,
+} from './shared/databaseApi';
+
+import type {
   AnalyzeImportFilesResult,
   KuboElectronAPI,
   ParseShopeeBalanceRequest,
@@ -15,7 +23,9 @@ import {
   IPC_CHANNELS,
 } from './shared/imports';
 
-const kuboElectronAPI: KuboElectronAPI = {
+const kuboElectronAPI:
+KuboElectronAPI &
+DatabaseElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -37,6 +47,12 @@ const kuboElectronAPI: KuboElectronAPI = {
       IPC_CHANNELS.parseShopeeBalanceReport,
       request,
     ),
+
+  getDatabaseHealth:
+    () =>
+      ipcRenderer.invoke(
+        DATABASE_IPC_CHANNELS.getHealth,
+      ),
 };
 
 contextBridge.exposeInMainWorld(

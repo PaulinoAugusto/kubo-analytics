@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import DatabaseHealthPanel from './components/DatabaseHealthPanel';
 
 import type {
   ImportFileAnalysis,
@@ -800,21 +801,28 @@ function App() {
           />
         )}
 
-        {activeSection !==
-          'overview' &&
-          activeSection !==
-            'imports' && (
-            <SectionPlaceholder
-              activeSection={
-                activeSection
-              }
-              title={
-                activeNavigationItem
-                  ?.label ??
-                'Módulo'
-              }
-            />
-          )}
+        {activeSection ===
+  'settings' && (
+  <DatabaseHealthPanel />
+)}
+
+{activeSection !==
+  'overview' &&
+  activeSection !==
+    'imports' &&
+  activeSection !==
+    'settings' && (
+    <SectionPlaceholder
+      activeSection={
+        activeSection
+      }
+      title={
+        activeNavigationItem
+          ?.label ??
+        'Módulo'
+      }
+    />
+  )}
       </main>
     </div>
   );
