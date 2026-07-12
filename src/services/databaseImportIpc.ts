@@ -3,6 +3,10 @@ import {
 } from 'electron';
 
 import type {
+  OverviewDashboardResponse,
+} from '../shared/dashboard';
+
+import type {
   GetSavedShopeeBalanceImportsResponse,
   SaveShopeeBalanceImportRequest,
   SaveShopeeBalanceImportResponse,
@@ -13,12 +17,16 @@ import {
 } from '../shared/databaseApi';
 
 import {
-  saveShopeeBalanceImport,
-} from './databaseImports';
+  getOverviewDashboard,
+} from './dashboardQueries';
 
 import {
   getSavedShopeeBalanceImports,
 } from './databaseImportQueries';
+
+import {
+  saveShopeeBalanceImport,
+} from './databaseImports';
 
 let isHandlerRegistered =
   false;
@@ -48,6 +56,14 @@ export function registerDatabaseImportIpcHandler() {
 
     (): GetSavedShopeeBalanceImportsResponse =>
       getSavedShopeeBalanceImports(),
+  );
+
+  ipcMain.handle(
+    DATABASE_IPC_CHANNELS
+      .getOverviewDashboard,
+
+    (): OverviewDashboardResponse =>
+      getOverviewDashboard(),
   );
 
   isHandlerRegistered =

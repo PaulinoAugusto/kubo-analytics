@@ -435,8 +435,7 @@ function SavedImportsPanel() {
                     </span>
 
                     <span>
-                      Saldo após a última
-                      transação:{' '}
+                      Saldo mais recente:{' '}
                       {formatCurrency(
                         savedImport.endingBalance,
                       )}

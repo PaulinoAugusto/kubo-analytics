@@ -371,26 +371,37 @@ GetSavedShopeeBalanceImportsResponse {
 
             (
               SELECT
-                final_transaction.balance_after
+                latest_transaction.balance_after
 
               FROM
                 shopee_balance_transactions
-                AS final_transaction
+                AS latest_transaction
 
               WHERE
-                final_transaction.import_batch_id =
+                latest_transaction.import_batch_id =
                 import_batches.id
 
                 AND
-                final_transaction.balance_after
+                latest_transaction.balance_after
                 IS NOT NULL
 
               ORDER BY
-                final_transaction.source_row_number
+                CASE
+                  WHEN
+                    latest_transaction.transaction_date
+                    IS NULL
+                  THEN 1
+                  ELSE 0
+                END,
+
+                latest_transaction.transaction_date
                 DESC,
 
-                final_transaction.id
-                DESC
+                latest_transaction.source_row_number
+                ASC,
+
+                latest_transaction.id
+                ASC
 
               LIMIT 1
             )
@@ -432,7 +443,7 @@ GetSavedShopeeBalanceImportsResponse {
             import_batches.id
             DESC;
         `)
-         .all() as unknown as
+        .all() as unknown as
         SavedImportQueryRow[];
 
     return {

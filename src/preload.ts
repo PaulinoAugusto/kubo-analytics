@@ -18,6 +18,10 @@ import type {
 } from './shared/databaseImports';
 
 import type {
+  OverviewDashboardResponse,
+} from './shared/dashboard';
+
+import type {
   AnalyzeImportFilesResult,
   KuboElectronAPI,
   ParseShopeeBalanceRequest,
@@ -75,6 +79,13 @@ DatabaseElectronAPI = {
       ipcRenderer.invoke(
         DATABASE_IPC_CHANNELS
           .getSavedShopeeBalanceImports,
+      ),
+
+  getOverviewDashboard:
+    (): Promise<OverviewDashboardResponse> =>
+      ipcRenderer.invoke(
+        DATABASE_IPC_CHANNELS
+          .getOverviewDashboard,
       ),
 };
 

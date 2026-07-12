@@ -8,6 +8,10 @@ import type {
   SaveShopeeBalanceImportResponse,
 } from './databaseImports';
 
+import type {
+  OverviewDashboardResponse,
+} from './dashboard';
+
 export const DATABASE_IPC_CHANNELS = {
   getHealth:
     'database:get-health',
@@ -17,6 +21,9 @@ export const DATABASE_IPC_CHANNELS = {
 
   getSavedShopeeBalanceImports:
     'database:get-saved-shopee-balance-imports',
+
+  getOverviewDashboard:
+    'database:get-overview-dashboard',
 } as const;
 
 export interface DatabaseElectronAPI {
@@ -30,4 +37,7 @@ export interface DatabaseElectronAPI {
 
   getSavedShopeeBalanceImports: (
   ) => Promise<GetSavedShopeeBalanceImportsResponse>;
+
+  getOverviewDashboard: (
+  ) => Promise<OverviewDashboardResponse>;
 }

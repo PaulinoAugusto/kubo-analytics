@@ -108,7 +108,14 @@ function getCellText(
   }
 
   if (value instanceof Date) {
-    return value.toISOString();
+    return createIsoDate(
+      value.getFullYear(),
+      value.getMonth() + 1,
+      value.getDate(),
+      value.getHours(),
+      value.getMinutes(),
+      value.getSeconds(),
+    );
   }
 
   return String(value).trim();
@@ -404,7 +411,14 @@ function parseDate(
   value: unknown,
 ): string | null {
   if (value instanceof Date) {
-    return value.toISOString();
+    return createIsoDate(
+      value.getFullYear(),
+      value.getMonth() + 1,
+      value.getDate(),
+      value.getHours(),
+      value.getMinutes(),
+      value.getSeconds(),
+    );
   }
 
   if (
@@ -439,8 +453,23 @@ function parseDate(
     return null;
   }
 
+  const databaseDateMatch = text.match(
+    /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/,
+  );
+
+  if (databaseDateMatch) {
+    return createIsoDate(
+      Number(databaseDateMatch[1]),
+      Number(databaseDateMatch[2]),
+      Number(databaseDateMatch[3]),
+      Number(databaseDateMatch[4] ?? 0),
+      Number(databaseDateMatch[5] ?? 0),
+      Number(databaseDateMatch[6] ?? 0),
+    );
+  }
+
   const brazilianDateMatch = text.match(
-    /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/,
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/,
   );
 
   if (brazilianDateMatch) {
@@ -457,9 +486,17 @@ function parseDate(
   const parsedTimestamp = Date.parse(text);
 
   if (!Number.isNaN(parsedTimestamp)) {
-    return new Date(
-      parsedTimestamp,
-    ).toISOString();
+    const parsedDate =
+      new Date(parsedTimestamp);
+
+    return createIsoDate(
+      parsedDate.getFullYear(),
+      parsedDate.getMonth() + 1,
+      parsedDate.getDate(),
+      parsedDate.getHours(),
+      parsedDate.getMinutes(),
+      parsedDate.getSeconds(),
+    );
   }
 
   return null;
@@ -663,6 +700,7 @@ export function parseShopeeBalanceWorksheet(
   let inflow = 0;
   let outflow = 0;
   let endingBalance: number | null = null;
+  let endingBalanceDate: string | null = null;
 
   for (
     let rowIndex = headerRowIndex + 1;
@@ -811,7 +849,21 @@ export function parseShopeeBalanceWorksheet(
     }
 
     if (balanceAfter !== null) {
-      endingBalance = balanceAfter;
+      if (
+        date !== null &&
+        (
+          endingBalanceDate === null ||
+          date > endingBalanceDate
+        )
+      ) {
+        endingBalanceDate = date;
+        endingBalance = balanceAfter;
+      } else if (
+        date === null &&
+        endingBalance === null
+      ) {
+        endingBalance = balanceAfter;
+      }
     }
   }
 

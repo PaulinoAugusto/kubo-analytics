@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import DatabaseHealthPanel from './components/DatabaseHealthPanel';
+import OverviewDashboardPanel from './components/OverviewDashboardPanel';
 import SavedImportsPanel from './components/SavedImportsPanel';
 
 import type {
@@ -29,12 +30,6 @@ interface NavigationItem {
   abbreviation: string;
 }
 
-interface MetricCard {
-  title: string;
-  value: string;
-  description: string;
-  status: 'neutral' | 'positive' | 'warning';
-}
 
 interface ProcessedShopeeReport {
   key: string;
@@ -101,32 +96,6 @@ const navigationItems: NavigationItem[] = [
   },
 ];
 
-const metricCards: MetricCard[] = [
-  {
-    title: 'Investimento em anúncios',
-    value: 'R$ 0,00',
-    description: 'Nenhum período importado',
-    status: 'neutral',
-  },
-  {
-    title: 'Receita atribuída',
-    value: 'R$ 0,00',
-    description: 'Aguardando dados de vendas',
-    status: 'neutral',
-  },
-  {
-    title: 'ROAS',
-    value: '0,00x',
-    description: 'Retorno sobre anúncios',
-    status: 'neutral',
-  },
-  {
-    title: 'Lucro após anúncios',
-    value: 'R$ 0,00',
-    description: 'Custos ainda não informados',
-    status: 'neutral',
-  },
-];
 
 const sectionDescriptions: Record<SectionId, string> = {
   overview:
@@ -890,134 +859,9 @@ function OverviewContent({
 }: OverviewContentProps) {
   return (
     <div className="dashboard-content">
-      <section className="metrics-grid">
-        {metricCards.map(
-          (metric) => (
-            <article
-              className="metric-card"
-              key={metric.title}
-            >
-              <div className="metric-card-header">
-                <span>
-                  {metric.title}
-                </span>
-
-                <span
-                  className={
-                    `metric-status ` +
-                    `metric-status-${metric.status}`
-                  }
-                />
-              </div>
-
-              <strong className="metric-value">
-                {metric.value}
-              </strong>
-
-              <span className="metric-description">
-                {metric.description}
-              </span>
-            </article>
-          ),
-        )}
-      </section>
+      <OverviewDashboardPanel />
 
       <SavedImportsPanel />
-
-      <section className="dashboard-grid">
-        <article className="panel performance-panel">
-          <div className="panel-header">
-            <div>
-              <span className="panel-eyebrow">
-                Desempenho
-              </span>
-
-              <h2>
-                Investimento e retorno
-              </h2>
-            </div>
-
-            <button
-              className="text-button"
-              type="button"
-              onClick={() =>
-                onOpenSection(
-                  'ads',
-                )
-              }
-            >
-              Ver anúncios
-            </button>
-          </div>
-
-          <div className="empty-chart">
-            <div className="chart-placeholder">
-              <span className="chart-line chart-line-one" />
-              <span className="chart-line chart-line-two" />
-              <span className="chart-line chart-line-three" />
-              <span className="chart-line chart-line-four" />
-              <span className="chart-line chart-line-five" />
-            </div>
-
-            <strong>
-              Nenhum dado disponível
-            </strong>
-
-            <p>
-              Importe um relatório da
-              Shopee para visualizar a
-              evolução do investimento,
-              receita e retorno.
-            </p>
-
-            <button
-              className="primary-button"
-              type="button"
-              onClick={() =>
-                onOpenSection(
-                  'imports',
-                )
-              }
-            >
-              Fazer primeira importação
-            </button>
-          </div>
-        </article>
-
-        <article className="panel alerts-panel">
-          <div className="panel-header">
-            <div>
-              <span className="panel-eyebrow">
-                Monitoramento
-              </span>
-
-              <h2>
-                Alertas críticos
-              </h2>
-            </div>
-
-            <span className="alert-count">
-              0
-            </span>
-          </div>
-
-          <div className="empty-alerts">
-            <div className="empty-alerts-icon">
-              ✓
-            </div>
-
-            <strong>
-              Nenhum alerta encontrado
-            </strong>
-
-            <p>
-              Os alertas serão criados
-              quando o sistema identificar
-              desperdícios, quedas ou riscos.
-            </p>
-          </div>
-        </article>
-      </section>
 
       <section className="dashboard-grid dashboard-grid-bottom">
         <article className="panel">
@@ -1028,8 +872,8 @@ function OverviewContent({
               </span>
 
               <h2>
-                Configure sua primeira
-                análise
+                Continue configurando
+                sua análise
               </h2>
             </div>
           </div>
@@ -1050,13 +894,13 @@ function OverviewContent({
 
               <span className="step-information">
                 <strong>
-                  Importe os relatórios
+                  Importe novos períodos
                 </strong>
 
                 <span>
-                  Adicione os dados de
-                  anúncios e vendas da
-                  Shopee.
+                  Adicione outros relatórios
+                  da Shopee para ampliar o
+                  histórico analisado.
                 </span>
               </span>
 
@@ -1086,7 +930,7 @@ function OverviewContent({
                 <span>
                   Informe custo dos
                   produtos, taxas e
-                  despesas.
+                  despesas da operação.
                 </span>
               </span>
 
