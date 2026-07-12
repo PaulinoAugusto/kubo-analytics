@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import CostsPanel from './components/CostsPanel';
 import DatabaseHealthPanel from './components/DatabaseHealthPanel';
 import OverviewDashboardPanel from './components/OverviewDashboardPanel';
 import SavedImportsPanel from './components/SavedImportsPanel';
@@ -824,6 +825,13 @@ function App() {
         )}
 
         {activeSection ===
+          'profitability' && (
+          <div className="dashboard-content">
+            <CostsPanel />
+          </div>
+        )}
+
+        {activeSection ===
           'settings' && (
           <DatabaseHealthPanel />
         )}
@@ -832,6 +840,8 @@ function App() {
           'overview' &&
           activeSection !==
             'imports' &&
+          activeSection !==
+            'profitability' &&
           activeSection !==
             'settings' && (
             <SectionPlaceholder
@@ -916,7 +926,7 @@ function OverviewContent({
               type="button"
               onClick={() =>
                 onOpenSection(
-                  'products',
+                  'profitability',
                 )
               }
             >
