@@ -4,10 +4,14 @@ import type {
   MarketplaceId,
   SelectedImportFile,
   ShopeeBalanceParseResult,
+  ShopeeOrdersParseResult,
 } from './imports';
 
 export interface SaveShopeeBalanceImportRequest {
   projectId?: number;
+
+  operationId?:
+    string;
 
   file:
     SelectedImportFile;
@@ -17,6 +21,22 @@ export interface SaveShopeeBalanceImportRequest {
 
   result:
     ShopeeBalanceParseResult;
+}
+
+export interface SaveShopeeOrdersImportRequest {
+  projectId?: number;
+
+  operationId?:
+    string;
+
+  file:
+    SelectedImportFile;
+
+  sheet:
+    ImportSheetSummary;
+
+  result:
+    ShopeeOrdersParseResult;
 }
 
 export type SaveShopeeBalanceImportStatus =
@@ -32,6 +52,28 @@ export interface SaveShopeeBalanceImportResponse {
     number | null;
 
   insertedTransactions:
+    number;
+
+  message:
+    string;
+}
+
+export type SaveShopeeOrdersImportStatus =
+  | 'saved'
+  | 'duplicate'
+  | 'error';
+
+export interface SaveShopeeOrdersImportResponse {
+  status:
+    SaveShopeeOrdersImportStatus;
+
+  importBatchId:
+    number | null;
+
+  insertedOrders:
+    number;
+
+  insertedItems:
     number;
 
   message:

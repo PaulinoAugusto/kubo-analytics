@@ -41,6 +41,9 @@ export interface ProductCost {
   effectiveFrom:
     string;
 
+  effectiveTo?:
+    string | null;
+
   createdAt:
     string;
 
@@ -63,6 +66,9 @@ export interface CreateProductCostRequest {
 
   effectiveFrom:
     string;
+
+  effectiveTo?:
+    string | null;
 }
 
 export interface CreateProductCostResponse {
@@ -91,6 +97,9 @@ export interface UpdateProductCostRequest {
 
   effectiveFrom:
     string;
+
+  effectiveTo?:
+    string | null;
 
   status:
     ProductCostStatus;

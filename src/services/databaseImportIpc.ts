@@ -10,6 +10,8 @@ import type {
   GetSavedShopeeBalanceImportsResponse,
   SaveShopeeBalanceImportRequest,
   SaveShopeeBalanceImportResponse,
+  SaveShopeeOrdersImportRequest,
+  SaveShopeeOrdersImportResponse,
 } from '../shared/databaseImports';
 
 import {
@@ -27,6 +29,9 @@ import {
 import {
   saveShopeeBalanceImport,
 } from './databaseImports';
+import {
+  saveShopeeOrdersImport,
+} from './shopeeOrdersImports';
 
 let isHandlerRegistered =
   false;
@@ -56,6 +61,20 @@ export function registerDatabaseImportIpcHandler() {
 
     (): GetSavedShopeeBalanceImportsResponse =>
       getSavedShopeeBalanceImports(),
+  );
+
+  ipcMain.handle(
+    DATABASE_IPC_CHANNELS
+      .saveShopeeOrdersImport,
+
+    (
+      _event,
+      request:
+        SaveShopeeOrdersImportRequest,
+    ): SaveShopeeOrdersImportResponse =>
+      saveShopeeOrdersImport(
+        request,
+      ),
   );
 
   ipcMain.handle(

@@ -207,7 +207,14 @@ function getRecurrenceLabel(
   );
 }
 
-function CostsPanel() {
+interface CostsPanelProps {
+  onDataChanged?:
+    () => void;
+}
+
+function CostsPanel({
+  onDataChanged,
+}: CostsPanelProps) {
   const [
     data,
     setData,
@@ -293,6 +300,11 @@ function CostsPanel() {
   ] = useState(
     getTodayIsoDate(),
   );
+
+  const [
+    effectiveTo,
+    setEffectiveTo,
+  ] = useState('');
 
   const [
     expenseDate,
@@ -423,6 +435,8 @@ function CostsPanel() {
     setEffectiveFrom(
       getTodayIsoDate(),
     );
+
+    setEffectiveTo('');
   }
 
   function resetExpenseForm() {
@@ -473,6 +487,10 @@ function CostsPanel() {
 
     setEffectiveFrom(
       product.effectiveFrom,
+    );
+
+    setEffectiveTo(
+      product.effectiveTo ?? '',
     );
   }
 
@@ -562,6 +580,10 @@ function CostsPanel() {
 
               effectiveFrom,
 
+              effectiveTo:
+                effectiveTo ||
+                null,
+
               status:
                 'active',
             });
@@ -586,6 +608,8 @@ function CostsPanel() {
 
         await loadCosts();
 
+        onDataChanged?.();
+
         return;
       }
 
@@ -603,6 +627,10 @@ function CostsPanel() {
               parsedUnitCost,
 
             effectiveFrom,
+
+            effectiveTo:
+              effectiveTo ||
+              null,
           });
 
       if (
@@ -624,6 +652,8 @@ function CostsPanel() {
       resetProductForm();
 
       await loadCosts();
+
+      onDataChanged?.();
     } catch (
       requestError
     ) {
@@ -718,6 +748,8 @@ function CostsPanel() {
 
         await loadCosts();
 
+        onDataChanged?.();
+
         return;
       }
 
@@ -761,6 +793,8 @@ function CostsPanel() {
       resetExpenseForm();
 
       await loadCosts();
+
+      onDataChanged?.();
     } catch (
       requestError
     ) {
@@ -832,6 +866,8 @@ function CostsPanel() {
       );
 
       await loadCosts();
+
+      onDataChanged?.();
     } catch (
       requestError
     ) {
@@ -905,6 +941,8 @@ function CostsPanel() {
       );
 
       await loadCosts();
+
+      onDataChanged?.();
     } catch (
       requestError
     ) {
@@ -1143,6 +1181,31 @@ function CostsPanel() {
                   event,
                 ) =>
                   setEffectiveFrom(
+                    event.target.value,
+                  )
+                }
+              />
+            </label>
+
+            <label
+              style={{
+                display: 'grid',
+                gap: '6px',
+              }}
+            >
+              <span>
+                Fim da vigencia
+              </span>
+
+              <input
+                type="date"
+                value={
+                  effectiveTo
+                }
+                onChange={(
+                  event,
+                ) =>
+                  setEffectiveTo(
                     event.target.value,
                   )
                 }
@@ -1511,6 +1574,13 @@ function CostsPanel() {
                         {formatDate(
                           product.effectiveFrom,
                         )}
+                        {
+                          product.effectiveTo
+                            ? ` a ${formatDate(
+                              product.effectiveTo,
+                            )}`
+                            : ''
+                        }
                       </span>
                     </span>
 

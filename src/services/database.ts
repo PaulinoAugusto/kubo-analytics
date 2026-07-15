@@ -15,6 +15,13 @@ import type {
 import {
   ensureCostsSchema,
 } from './costsSchema';
+import {
+  ensureShopeeOrdersSchema,
+} from './shopeeOrdersSchema';
+import {
+  ensureOperationLogsSchema,
+  markInterruptedOperationLogsInDatabase,
+} from './operationLogs';
 
 interface DatabaseState {
   connection: DatabaseSync;
@@ -41,7 +48,7 @@ DatabaseState | null = null;
 const DATABASE_FILE_NAME =
   'kubo-analytics.db';
 
-const DATABASE_SCHEMA_VERSION = 2;
+const DATABASE_SCHEMA_VERSION = 3;
 
 const EXPECTED_DATABASE_TABLES = [
   'app_metadata',
@@ -49,8 +56,11 @@ const EXPECTED_DATABASE_TABLES = [
   'import_batches',
   'import_sheets',
   'shopee_balance_transactions',
+  'shopee_orders',
+  'shopee_order_items',
   'product_costs',
   'operating_expenses',
+  'operation_logs',
 ] as const;
 
 function createDatabaseSchema(
@@ -85,6 +95,7 @@ function createDatabaseSchema(
       report_type TEXT NOT NULL,
       status TEXT NOT NULL,
       imported_at TEXT NOT NULL,
+      source_content_hash TEXT,
 
       FOREIGN KEY (
         project_id
@@ -430,6 +441,18 @@ DatabaseState {
     );
 
     ensureCostsSchema(
+      connection,
+    );
+
+    ensureShopeeOrdersSchema(
+      connection,
+    );
+
+    ensureOperationLogsSchema(
+      connection,
+    );
+
+    markInterruptedOperationLogsInDatabase(
       connection,
     );
 

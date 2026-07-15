@@ -377,8 +377,25 @@ function parseNumber(
         numericText.replace(/,/g, '');
     }
   } else if (lastComma >= 0) {
+    const digitsAfterComma =
+      numericText.length -
+      lastComma -
+      1;
+
     numericText =
-      numericText.replace(',', '.');
+      digitsAfterComma === 3
+        ? numericText.replace(/,/g, '')
+        : numericText.replace(',', '.');
+  } else if (lastDot >= 0) {
+    const digitsAfterDot =
+      numericText.length -
+      lastDot -
+      1;
+
+    if (digitsAfterDot === 3) {
+      numericText =
+        numericText.replace(/\./g, '');
+    }
   }
 
   const parsedValue =
@@ -404,6 +421,37 @@ function createIsoDate(
     `${year}-${pad(month)}-${pad(day)}` +
     `T${pad(hour)}:${pad(minute)}:` +
     `${pad(second)}`
+  );
+}
+
+function isValidDateParts(
+  year: number,
+  month: number,
+  day: number,
+): boolean {
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return false;
+  }
+
+  const date =
+    new Date(
+      year,
+      month - 1,
+      day,
+    );
+
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
   );
 }
 
@@ -458,10 +506,27 @@ function parseDate(
   );
 
   if (databaseDateMatch) {
+    const year =
+      Number(databaseDateMatch[1]);
+    const month =
+      Number(databaseDateMatch[2]);
+    const day =
+      Number(databaseDateMatch[3]);
+
+    if (
+      !isValidDateParts(
+        year,
+        month,
+        day,
+      )
+    ) {
+      return null;
+    }
+
     return createIsoDate(
-      Number(databaseDateMatch[1]),
-      Number(databaseDateMatch[2]),
-      Number(databaseDateMatch[3]),
+      year,
+      month,
+      day,
       Number(databaseDateMatch[4] ?? 0),
       Number(databaseDateMatch[5] ?? 0),
       Number(databaseDateMatch[6] ?? 0),
@@ -473,10 +538,27 @@ function parseDate(
   );
 
   if (brazilianDateMatch) {
+    const year =
+      Number(brazilianDateMatch[3]);
+    const month =
+      Number(brazilianDateMatch[2]);
+    const day =
+      Number(brazilianDateMatch[1]);
+
+    if (
+      !isValidDateParts(
+        year,
+        month,
+        day,
+      )
+    ) {
+      return null;
+    }
+
     return createIsoDate(
-      Number(brazilianDateMatch[3]),
-      Number(brazilianDateMatch[2]),
-      Number(brazilianDateMatch[1]),
+      year,
+      month,
+      day,
       Number(brazilianDateMatch[4] ?? 0),
       Number(brazilianDateMatch[5] ?? 0),
       Number(brazilianDateMatch[6] ?? 0),

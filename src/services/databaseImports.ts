@@ -1,6 +1,9 @@
 import type {
   DatabaseSync,
 } from 'node:sqlite';
+import {
+  createHash,
+} from 'node:crypto';
 
 import type {
   SaveShopeeBalanceImportRequest,
@@ -10,6 +13,10 @@ import type {
 import {
   getDatabase,
 } from './database';
+import {
+  createOperationLogInDatabase,
+  finishOperationLogInDatabase,
+} from './operationLogs';
 
 interface IdQueryResult {
   id: number | bigint;
@@ -31,6 +38,74 @@ function convertDatabaseId(
   return typeof value === 'bigint'
     ? Number(value)
     : value;
+}
+
+function normalizeStableValue(
+  value:
+    unknown,
+): string {
+  if (
+    value === null ||
+    value === undefined
+  ) {
+    return '';
+  }
+
+  return String(value)
+    .normalize('NFD')
+    .replace(
+      /[\u0300-\u036f]/g,
+      '',
+    )
+    .toLowerCase()
+    .replace(
+      /\s+/g,
+      ' ',
+    )
+    .trim();
+}
+
+function createHashFromParts(
+  parts:
+    unknown[],
+): string {
+  return createHash(
+    'sha256',
+  )
+    .update(
+      parts.map(
+        normalizeStableValue,
+      ).join('|'),
+    )
+    .digest('hex');
+}
+
+function createBalanceContentHash(
+  request:
+    SaveShopeeBalanceImportRequest,
+): string {
+  const stableTransactions =
+    request.result.transactions
+      .map(
+        (transaction) => [
+          transaction.sourceRowNumber,
+          transaction.date,
+          transaction.transactionType,
+          transaction.description,
+          transaction.orderId,
+          transaction.direction,
+          transaction.amount,
+          transaction.status,
+          transaction.balanceAfter,
+        ].map(
+          normalizeStableValue,
+        ).join('|'),
+      )
+      .sort();
+
+  return createHashFromParts(
+    stableTransactions,
+  );
 }
 
 function resolveProjectId(
@@ -96,6 +171,8 @@ function findDuplicateImport(
   projectId: number,
   request:
     SaveShopeeBalanceImportRequest,
+  contentHash:
+    string,
 ): number | null {
   const duplicateImport =
     database
@@ -108,22 +185,29 @@ function findDuplicateImport(
             import_batches.id
         WHERE
           import_batches.project_id = ?
-          AND import_batches.file_name = ?
-          AND import_batches.original_file_path = ?
-          AND import_batches.file_size = ?
           AND import_batches.report_type = ?
           AND import_sheets.sheet_name = ?
-          AND import_sheets.row_count = ?
+          AND (
+            import_batches.source_content_hash = ?
+            OR (
+              import_batches.source_content_hash IS NULL
+              AND import_batches.file_name = ?
+              AND import_batches.original_file_path = ?
+              AND import_batches.file_size = ?
+              AND import_sheets.row_count = ?
+            )
+          )
         LIMIT 1;
       `)
       .get(
         projectId,
-        request.file.name,
-        request.file.path,
-        request.file.size,
         request.sheet.identification
           .reportType,
         request.sheet.name,
+        contentHash,
+        request.file.name,
+        request.file.path,
+        request.file.size,
         request.sheet.rowCount,
       ) as
       | IdQueryResult
@@ -193,16 +277,55 @@ function validateSaveRequest(
   return null;
 }
 
-export function saveShopeeBalanceImport(
+export function saveShopeeBalanceImportInDatabase(
+  database:
+    DatabaseSync,
+
   request:
     SaveShopeeBalanceImportRequest,
 ): SaveShopeeBalanceImportResponse {
+  let operationId:
+    string | null = null;
+
   const validationError =
     validateSaveRequest(
       request,
     );
 
   if (validationError) {
+    operationId =
+      request?.operationId ??
+      createOperationLogInDatabase(
+        database,
+        {
+          projectId:
+            request?.projectId ?? null,
+          operationType:
+            'shopee_balance_import',
+          marketplace:
+            'shopee',
+          reportType:
+            'shopee_balance_transactions',
+          fileName:
+            request?.file?.name ?? null,
+        },
+      );
+
+    finishOperationLogInDatabase(
+      database,
+      {
+        operationId,
+        status:
+          'failed',
+        errorCode:
+          'VALIDATION_ERROR',
+        friendlyMessage:
+          validationError,
+        technicalMessage:
+          validationError,
+      },
+    );
+
     return {
       status:
         'error',
@@ -218,9 +341,6 @@ export function saveShopeeBalanceImport(
     };
   }
 
-  const database =
-    getDatabase();
-
   const projectId =
     resolveProjectId(
       database,
@@ -228,6 +348,37 @@ export function saveShopeeBalanceImport(
     );
 
   if (projectId === null) {
+    operationId =
+      request.operationId ??
+      createOperationLogInDatabase(
+        database,
+        {
+          projectId:
+            request.projectId ?? null,
+          operationType:
+            'shopee_balance_import',
+          marketplace:
+            'shopee',
+          reportType:
+            'shopee_balance_transactions',
+          fileName:
+            request.file.name,
+        },
+      );
+
+    finishOperationLogInDatabase(
+      database,
+      {
+        operationId,
+        status:
+          'failed',
+        errorCode:
+          'PROJECT_NOT_FOUND',
+        friendlyMessage:
+          'O projeto informado nao foi encontrado.',
+      },
+    );
+
     return {
       status:
         'error',
@@ -246,6 +397,48 @@ export function saveShopeeBalanceImport(
   let transactionStarted =
     false;
 
+  const contentHash =
+    createBalanceContentHash(
+      request,
+    );
+
+  operationId =
+    request.operationId ??
+    createOperationLogInDatabase(
+      database,
+      {
+        projectId,
+        operationType:
+          'shopee_balance_import',
+        marketplace:
+          'shopee',
+        reportType:
+          'shopee_balance_transactions',
+        fileName:
+          request.file.name,
+        contentHash,
+        friendlyMessage:
+          'Importacao de saldo Shopee iniciada.',
+        summary: {
+          sheetName:
+            request.sheet.name,
+        },
+      },
+    );
+
+  if (request.operationId) {
+    database
+      .prepare(`
+        UPDATE operation_logs
+        SET content_hash = ?
+        WHERE operation_id = ?;
+      `)
+      .run(
+        contentHash,
+        request.operationId,
+      );
+  }
+
   try {
     database.exec(
       'BEGIN IMMEDIATE;',
@@ -258,6 +451,7 @@ export function saveShopeeBalanceImport(
         database,
         projectId,
         request,
+        contentHash,
       );
 
     if (
@@ -268,6 +462,30 @@ export function saveShopeeBalanceImport(
       );
 
       transactionStarted = false;
+
+      finishOperationLogInDatabase(
+        database,
+        {
+          operationId,
+          status:
+            'duplicate',
+          rowsRead:
+            request.result.summary.totalRows,
+          rowsValid:
+            request.result.summary.parsedRows,
+          rowsIgnored:
+            request.result.summary.totalRows,
+          duplicateRecords:
+            1,
+          warningsCount:
+            request.result.summary.invalidRows,
+          friendlyMessage:
+            'Este relatorio ja foi salvo anteriormente.',
+          summary: {
+            duplicateImportId,
+          },
+        },
+      );
 
       return {
         status:
@@ -299,9 +517,11 @@ export function saveShopeeBalanceImport(
             marketplace,
             report_type,
             status,
-            imported_at
+            imported_at,
+            source_content_hash
           )
           VALUES (
+            ?,
             ?,
             ?,
             ?,
@@ -325,6 +545,7 @@ export function saveShopeeBalanceImport(
             .reportType,
           'completed',
           importedAt,
+          contentHash,
         );
 
     const importBatchId =
@@ -422,6 +643,41 @@ export function saveShopeeBalanceImport(
 
     transactionStarted = false;
 
+    finishOperationLogInDatabase(
+      database,
+      {
+        operationId,
+        status:
+          request.result.summary.invalidRows > 0
+            ? 'success_with_warnings'
+            : 'success',
+        rowsRead:
+          request.result.summary.totalRows,
+        rowsValid:
+          request.result.summary.parsedRows,
+        rowsInserted:
+          request.result.transactions
+            .length,
+        rowsIgnored:
+          request.result.summary.invalidRows,
+        failedRows:
+          request.result.summary.invalidRows,
+        warningsCount:
+          request.result.summary.invalidRows,
+        friendlyMessage:
+          'Importacao de saldo Shopee concluida.',
+        summary: {
+          importBatchId,
+          sheetName:
+            request.sheet.name,
+          inflow:
+            request.result.summary.inflow,
+          outflow:
+            request.result.summary.outflow,
+        },
+      },
+    );
+
     return {
       status:
         'saved',
@@ -461,6 +717,30 @@ export function saveShopeeBalanceImport(
       error,
     );
 
+    if (operationId) {
+      finishOperationLogInDatabase(
+        database,
+        {
+          operationId,
+          status:
+            'failed',
+          rowsRead:
+            request.result.summary.totalRows,
+          rowsValid:
+            request.result.summary.parsedRows,
+          failedRows:
+            request.result.summary.invalidRows,
+          warningsCount:
+            request.result.summary.invalidRows,
+          errorCode:
+            'IMPORT_ROLLBACK',
+          friendlyMessage:
+            'Falha ao salvar a importacao de saldo Shopee.',
+          technicalMessage,
+        },
+      );
+    }
+
     return {
       status:
         'error',
@@ -475,4 +755,14 @@ export function saveShopeeBalanceImport(
         `Não foi possível salvar o relatório. Detalhe: ${technicalMessage}`,
     };
   }
+}
+
+export function saveShopeeBalanceImport(
+  request:
+    SaveShopeeBalanceImportRequest,
+): SaveShopeeBalanceImportResponse {
+  return saveShopeeBalanceImportInDatabase(
+    getDatabase(),
+    request,
+  );
 }

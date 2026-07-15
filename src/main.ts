@@ -8,6 +8,16 @@ import {
   registerTransactionBreakdownIpcHandler,
 } from './services/transactionBreakdownIpc';
 import {
+  registerProfitabilityIpcHandler,
+} from './services/profitabilityIpc';
+import {
+  registerOperationLogsIpcHandler,
+} from './services/operationLogsIpc';
+import {
+  createOperationLog,
+  finishOperationLog,
+} from './services/operationLogs';
+import {
   readFile,
   stat,
 } from 'node:fs/promises';
@@ -28,6 +38,7 @@ import {
 } from './services/database';
 import { detectImportReport } from './services/reportDetection';
 import { parseShopeeBalanceWorksheet } from './services/shopeeBalanceParser';
+import { parseShopeeOrdersWorksheet } from './services/shopeeOrdersParser';
 
 import type {
   DatabaseHealthResponse,
@@ -40,9 +51,12 @@ import {
 import type {
   AnalyzeImportFilesResult,
   ImportFileAnalysis,
+  ImportReportType,
   ImportSheetSummary,
   ParseShopeeBalanceRequest,
   ParseShopeeBalanceResponse,
+  ParseShopeeOrdersRequest,
+  ParseShopeeOrdersResponse,
   SelectedImportFile,
   SelectImportFilesResult,
 } from './shared/imports';
@@ -50,6 +64,9 @@ import type {
 import {
   IPC_CHANNELS,
 } from './shared/imports';
+import type {
+  OperationLogOperationType,
+} from './shared/operationLogs';
 
 const SUPPORTED_IMPORT_EXTENSIONS = new Set([
   'xlsx',
@@ -58,6 +75,9 @@ const SUPPORTED_IMPORT_EXTENSIONS = new Set([
 ]);
 
 const MAXIMUM_HEADER_SEARCH_ROWS = 30;
+
+let areImportIpcHandlersRegistered =
+  false;
 
 if (started) {
   app.quit();
@@ -80,6 +100,77 @@ function getErrorMessage(
   }
 
   return String(error);
+}
+
+function createImportAttemptLog({
+  filePath,
+  fileName,
+  operationType,
+  reportType,
+  sheetName,
+}: {
+  filePath?: string | null;
+  fileName?: string | null;
+  operationType:
+    OperationLogOperationType;
+  reportType?:
+    ImportReportType;
+  sheetName?: string | null;
+}): string {
+  return createOperationLog({
+    operationType,
+    marketplace:
+      reportType === 'unknown' ||
+      reportType === undefined
+        ? null
+        : 'shopee',
+    reportType:
+      reportType ?? null,
+    fileName:
+      fileName ??
+      (
+        filePath
+          ? path.basename(filePath)
+          : null
+      ),
+    friendlyMessage:
+      'Tentativa de importacao iniciada.',
+    summary: {
+      sheetName:
+        sheetName ?? null,
+    },
+  });
+}
+
+function failImportAttemptLog(
+  operationId:
+    string,
+
+  {
+    code,
+    friendlyMessage,
+    technicalMessage,
+  }: {
+    code:
+      string;
+    friendlyMessage:
+      string;
+    technicalMessage?:
+      string | null;
+  },
+): void {
+  finishOperationLog({
+    operationId,
+    status:
+      'failed',
+    failedRows:
+      1,
+    errorCode:
+      code,
+    friendlyMessage,
+    technicalMessage:
+      technicalMessage ?? friendlyMessage,
+  });
 }
 
 async function createSelectedFileInformation(
@@ -468,6 +559,27 @@ async function analyzeSingleImportFile(
         filePath,
       );
   } catch (error) {
+    const operationId =
+      createImportAttemptLog({
+        filePath,
+        operationType:
+          'import_attempt',
+        reportType:
+          'unknown',
+      });
+
+    failImportAttemptLog(
+      operationId,
+      {
+        code:
+          'FILE_ACCESS_ERROR',
+        friendlyMessage:
+          'O arquivo nao foi encontrado ou nao pode ser acessado.',
+        technicalMessage:
+          getErrorMessage(error),
+      },
+    );
+
     console.error(
       `Não foi possível acessar o arquivo ${filePath}:`,
       error,
@@ -507,6 +619,28 @@ async function analyzeSingleImportFile(
       selectedFile.extension,
     )
   ) {
+    const operationId =
+      createImportAttemptLog({
+        fileName:
+          selectedFile.name,
+        operationType:
+          'import_attempt',
+        reportType:
+          'unknown',
+      });
+
+    failImportAttemptLog(
+      operationId,
+      {
+        code:
+          'UNSUPPORTED_EXTENSION',
+        friendlyMessage:
+          'Formato nao suportado. Utilize XLSX, XLS ou CSV.',
+        technicalMessage:
+          `Extensao: ${selectedFile.extension}`,
+      },
+    );
+
     return {
       file:
         selectedFile,
@@ -547,6 +681,41 @@ async function analyzeSingleImportFile(
         },
       );
 
+    const hasRecognizedReport =
+      sheets.some(
+        (sheet: ImportSheetSummary) =>
+          sheet.identification.reportType !==
+          'unknown',
+      );
+
+    if (!hasRecognizedReport) {
+      const operationId =
+        createImportAttemptLog({
+          fileName:
+            selectedFile.name,
+          operationType:
+            'import_attempt',
+          reportType:
+            'unknown',
+        });
+
+      failImportAttemptLog(
+        operationId,
+        {
+          code:
+            sheets.length === 0
+              ? 'EMPTY_WORKBOOK'
+              : 'REPORT_NOT_RECOGNIZED',
+          friendlyMessage:
+            sheets.length === 0
+              ? 'A planilha esta vazia.'
+              : 'Relatorio nao reconhecido.',
+          technicalMessage:
+            `Abas analisadas: ${sheets.length}`,
+        },
+      );
+    }
+
     return {
       file:
         selectedFile,
@@ -563,6 +732,16 @@ async function analyzeSingleImportFile(
     const technicalMessage =
       getErrorMessage(error);
 
+    const operationId =
+      createImportAttemptLog({
+        fileName:
+          selectedFile.name,
+        operationType:
+          'import_attempt',
+        reportType:
+          'unknown',
+      });
+
     console.error(
       `Erro ao analisar a planilha ${selectedFile.name}:`,
       error,
@@ -572,6 +751,19 @@ async function analyzeSingleImportFile(
       /password|encrypted|encryption/i.test(
         technicalMessage,
       );
+
+    failImportAttemptLog(
+      operationId,
+      {
+        code:
+          'WORKBOOK_READ_ERROR',
+        friendlyMessage:
+          isPasswordProtected
+            ? 'A planilha parece estar protegida ou criptografada.'
+            : 'Nao foi possivel ler a planilha.',
+        technicalMessage,
+      },
+    );
 
     return {
       file:
@@ -708,14 +900,38 @@ async function parseShopeeBalanceReport(
       filePath,
     );
 
+  const operationId =
+    createImportAttemptLog({
+      filePath,
+      operationType:
+        'shopee_balance_import',
+      reportType:
+        'shopee_balance_transactions',
+      sheetName,
+    });
+
   if (
     !SUPPORTED_IMPORT_EXTENSIONS.has(
       extension,
     )
   ) {
+    failImportAttemptLog(
+      operationId,
+      {
+        code:
+          'UNSUPPORTED_EXTENSION',
+        friendlyMessage:
+          'Formato nao suportado. Utilize XLSX, XLS ou CSV.',
+        technicalMessage:
+          `Extensao: ${extension}`,
+      },
+    );
+
     return {
       result:
         null,
+
+      operationId,
 
       error:
         'Formato não suportado. Utilize XLSX, XLS ou CSV.',
@@ -734,9 +950,21 @@ async function parseShopeeBalanceReport(
       ];
 
     if (!worksheet) {
+      failImportAttemptLog(
+        operationId,
+        {
+          code:
+            'SHEET_NOT_FOUND',
+          friendlyMessage:
+            `A aba "${sheetName}" nao foi encontrada no arquivo.`,
+        },
+      );
+
       return {
         result:
           null,
+
+        operationId,
 
         error:
           `A aba "${sheetName}" não foi encontrada no arquivo.`,
@@ -750,6 +978,7 @@ async function parseShopeeBalanceReport(
 
     return {
       result,
+      operationId,
     };
   } catch (error) {
     const technicalMessage =
@@ -765,9 +994,202 @@ async function parseShopeeBalanceReport(
         technicalMessage,
       );
 
+    failImportAttemptLog(
+      operationId,
+      {
+        code:
+          'PARSE_ERROR',
+        friendlyMessage:
+          isPasswordProtected
+            ? 'A planilha parece estar protegida ou criptografada.'
+            : 'Nao foi possivel processar o relatorio.',
+        technicalMessage,
+      },
+    );
+
     return {
       result:
         null,
+
+      operationId,
+
+      error:
+        isPasswordProtected
+          ? 'A planilha parece estar protegida ou criptografada.'
+          : `Não foi possível processar o relatório. Detalhe: ${technicalMessage}`,
+    };
+  }
+}
+
+async function parseShopeeOrdersReport(
+  request:
+    ParseShopeeOrdersRequest,
+): Promise<ParseShopeeOrdersResponse> {
+  if (
+    !request ||
+    typeof request !==
+      'object'
+  ) {
+    return {
+      result:
+        null,
+
+      error:
+        'A solicitação de processamento é inválida.',
+    };
+  }
+
+  const filePath =
+    typeof request.filePath ===
+    'string'
+      ? request.filePath.trim()
+      : '';
+
+  const sheetName =
+    typeof request.sheetName ===
+    'string'
+      ? request.sheetName.trim()
+      : '';
+
+  if (!filePath) {
+    return {
+      result:
+        null,
+
+      error:
+        'O caminho do arquivo não foi informado.',
+    };
+  }
+
+  if (!sheetName) {
+    return {
+      result:
+        null,
+
+      error:
+        'O nome da aba não foi informado.',
+    };
+  }
+
+  const extension =
+    getFileExtension(
+      filePath,
+    );
+
+  const operationId =
+    createImportAttemptLog({
+      filePath,
+      operationType:
+        'shopee_orders_import',
+      reportType:
+        'shopee_orders',
+      sheetName,
+    });
+
+  if (
+    !SUPPORTED_IMPORT_EXTENSIONS.has(
+      extension,
+    )
+  ) {
+    failImportAttemptLog(
+      operationId,
+      {
+        code:
+          'UNSUPPORTED_EXTENSION',
+        friendlyMessage:
+          'Formato nao suportado. Utilize XLSX, XLS ou CSV.',
+        technicalMessage:
+          `Extensao: ${extension}`,
+      },
+    );
+
+    return {
+      result:
+        null,
+
+      operationId,
+
+      error:
+        'Formato não suportado. Utilize XLSX, XLS ou CSV.',
+    };
+  }
+
+  try {
+    const workbook =
+      await readWorkbookFromFile(
+        filePath,
+      );
+
+    const worksheet =
+      workbook.Sheets[
+        sheetName
+      ];
+
+    if (!worksheet) {
+      failImportAttemptLog(
+        operationId,
+        {
+          code:
+            'SHEET_NOT_FOUND',
+          friendlyMessage:
+            `A aba "${sheetName}" nao foi encontrada no arquivo.`,
+        },
+      );
+
+      return {
+        result:
+          null,
+
+        operationId,
+
+        error:
+          `A aba "${sheetName}" não foi encontrada no arquivo.`,
+      };
+    }
+
+    const result =
+      parseShopeeOrdersWorksheet(
+        worksheet,
+      );
+
+    return {
+      result,
+      operationId,
+    };
+  } catch (error) {
+    const technicalMessage =
+      getErrorMessage(
+        error,
+      );
+
+    console.error(
+      'Erro ao processar o relatório de pedidos da Shopee:',
+      error,
+    );
+
+    const isPasswordProtected =
+      /password|encrypted|encryption/i.test(
+        technicalMessage,
+      );
+
+    failImportAttemptLog(
+      operationId,
+      {
+        code:
+          'PARSE_ERROR',
+        friendlyMessage:
+          isPasswordProtected
+            ? 'A planilha parece estar protegida ou criptografada.'
+            : 'Nao foi possivel processar o relatorio.',
+        technicalMessage,
+      },
+    );
+
+    return {
+      result:
+        null,
+
+      operationId,
 
       error:
         isPasswordProtected
@@ -804,6 +1226,12 @@ DatabaseHealthResponse {
 }
 
 function registerIpcHandlers() {
+  if (
+    areImportIpcHandlersRegistered
+  ) {
+    return;
+  }
+
   ipcMain.handle(
     IPC_CHANNELS.selectImportFiles,
     selectImportFiles,
@@ -833,10 +1261,25 @@ function registerIpcHandlers() {
   );
 
   ipcMain.handle(
+    IPC_CHANNELS.parseShopeeOrdersReport,
+    (
+      _event,
+      request:
+        ParseShopeeOrdersRequest,
+    ) =>
+      parseShopeeOrdersReport(
+        request,
+      ),
+  );
+
+  ipcMain.handle(
     DATABASE_IPC_CHANNELS.getHealth,
     () =>
       getDatabaseHealth(),
   );
+
+  areImportIpcHandlersRegistered =
+    true;
 }
 
 function createWindow() {
@@ -907,6 +1350,8 @@ function createWindow() {
 registerIpcHandlers();
 registerDatabaseImportIpcHandler();
 registerTransactionBreakdownIpcHandler();
+registerProfitabilityIpcHandler();
+registerOperationLogsIpcHandler();
 registerCostsIpcHandlers();
 
 void app

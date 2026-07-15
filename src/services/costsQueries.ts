@@ -23,6 +23,10 @@ import type {
 import {
   getDatabase,
 } from './database';
+import {
+  createOperationLogInDatabase,
+  finishOperationLogInDatabase,
+} from './operationLogs';
 
 interface ProductCostQueryRow {
   id:
@@ -45,6 +49,9 @@ interface ProductCostQueryRow {
 
   effective_from:
     string;
+
+  effective_to:
+    string | null;
 
   created_at:
     string;
@@ -340,6 +347,9 @@ function convertProductCostRow(
     effectiveFrom:
       row.effective_from,
 
+    effectiveTo:
+      row.effective_to,
+
     createdAt:
       row.created_at,
 
@@ -464,6 +474,7 @@ function validateCreateProductCostRequest(
 ): {
   sku: string;
   productName: string;
+  effectiveTo: string | null;
 } {
   if (
     !isPositiveInteger(
@@ -513,9 +524,35 @@ function validateCreateProductCostRequest(
     );
   }
 
+  const effectiveTo =
+    request.effectiveTo?.trim() ||
+    null;
+
+  if (
+    effectiveTo !== null &&
+    !isIsoDate(
+      effectiveTo,
+    )
+  ) {
+    throw new Error(
+      'A data final da vigencia do custo deve estar no formato AAAA-MM-DD.',
+    );
+  }
+
+  if (
+    effectiveTo !== null &&
+    effectiveTo <
+      request.effectiveFrom
+  ) {
+    throw new Error(
+      'A data final da vigencia do custo nao pode ser anterior ao inicio.',
+    );
+  }
+
   return {
     sku,
     productName,
+    effectiveTo,
   };
 }
 
@@ -595,6 +632,7 @@ function validateUpdateProductCostRequest(
 ): {
   sku: string;
   productName: string;
+  effectiveTo: string | null;
 } {
   if (
     !isPositiveInteger(
@@ -712,6 +750,7 @@ function getProductCosts(
           unit_cost,
           status,
           effective_from,
+          effective_to,
           created_at,
           updated_at
 
@@ -971,6 +1010,7 @@ function getProductCostById(
           unit_cost,
           status,
           effective_from,
+          effective_to,
           created_at,
           updated_at
 
@@ -1183,6 +1223,19 @@ export function createProductCost(
   const database =
     getDatabase();
 
+  const operationId =
+    createOperationLogInDatabase(
+      database,
+      {
+        projectId:
+          request.projectId,
+        operationType:
+          'product_cost_create',
+        friendlyMessage:
+          'Cadastro de custo iniciado.',
+      },
+    );
+
   try {
     const normalizedRequest =
       validateCreateProductCostRequest(
@@ -1245,6 +1298,7 @@ export function createProductCost(
                 unit_cost,
                 status,
                 effective_from,
+                effective_to,
                 created_at,
                 updated_at
               )
@@ -1257,6 +1311,7 @@ export function createProductCost(
               'active',
               ?,
               ?,
+              ?,
               ?
             );
           `)
@@ -1266,6 +1321,7 @@ export function createProductCost(
             normalizedRequest.productName,
             request.unitCost,
             request.effectiveFrom,
+            normalizedRequest.effectiveTo,
             now,
             now,
           );
@@ -1277,6 +1333,22 @@ export function createProductCost(
 
       database.exec(
         'COMMIT;',
+      );
+
+      finishOperationLogInDatabase(
+        database,
+        {
+          operationId,
+          status:
+            'success',
+          rowsInserted:
+            1,
+          friendlyMessage:
+            'Custo de produto cadastrado.',
+          summary: {
+            productCostId,
+          },
+        },
       );
 
       return {
@@ -1301,6 +1373,22 @@ export function createProductCost(
     console.error(
       'Erro ao cadastrar custo de produto:',
       error,
+    );
+
+    finishOperationLogInDatabase(
+      database,
+      {
+        operationId,
+        status:
+          'failed',
+        failedRows:
+          1,
+        errorCode:
+          'PRODUCT_COST_CREATE_FAILED',
+        friendlyMessage:
+          'Falha ao cadastrar custo de produto.',
+        technicalMessage,
+      },
     );
 
     return {
@@ -1409,6 +1497,19 @@ export function updateProductCost(
   const database =
     getDatabase();
 
+  const operationId =
+    createOperationLogInDatabase(
+      database,
+      {
+        projectId:
+          request.projectId,
+        operationType:
+          'product_cost_update',
+        friendlyMessage:
+          'Edicao de custo iniciada.',
+      },
+    );
+
   try {
     const normalizedRequest =
       validateUpdateProductCostRequest(
@@ -1486,6 +1587,7 @@ export function updateProductCost(
               unit_cost = ?,
               status = ?,
               effective_from = ?,
+              effective_to = ?,
               updated_at = ?
 
             WHERE
@@ -1500,6 +1602,7 @@ export function updateProductCost(
             request.unitCost,
             request.status,
             request.effectiveFrom,
+            normalizedRequest.effectiveTo,
             now,
             request.id,
             request.projectId,
@@ -1517,6 +1620,23 @@ export function updateProductCost(
 
       database.exec(
         'COMMIT;',
+      );
+
+      finishOperationLogInDatabase(
+        database,
+        {
+          operationId,
+          status:
+            'success',
+          rowsUpdated:
+            1,
+          friendlyMessage:
+            'Custo de produto atualizado.',
+          summary: {
+            productCostId:
+              request.id,
+          },
+        },
       );
 
       return {
@@ -1543,6 +1663,22 @@ export function updateProductCost(
       error,
     );
 
+    finishOperationLogInDatabase(
+      database,
+      {
+        operationId,
+        status:
+          'failed',
+        failedRows:
+          1,
+        errorCode:
+          'PRODUCT_COST_UPDATE_FAILED',
+        friendlyMessage:
+          'Falha ao atualizar custo de produto.',
+        technicalMessage,
+      },
+    );
+
     return {
       product:
         null,
@@ -1557,6 +1693,22 @@ export function deleteProductCost(
   request:
     DeleteProductCostRequest,
 ): DeleteProductCostResponse {
+  const database =
+    getDatabase();
+
+  const operationId =
+    createOperationLogInDatabase(
+      database,
+      {
+        projectId:
+          request.projectId,
+        operationType:
+          'product_cost_delete',
+        friendlyMessage:
+          'Exclusao de custo iniciada.',
+      },
+    );
+
   try {
     validateDeleteProductCostRequest(
       request,
@@ -1570,9 +1722,6 @@ export function deleteProductCost(
       request.id,
       request.projectId,
     );
-
-    const database =
-      getDatabase();
 
     const deleteResult =
       database
@@ -1602,6 +1751,23 @@ export function deleteProductCost(
       );
     }
 
+    finishOperationLogInDatabase(
+      database,
+      {
+        operationId,
+        status:
+          'success',
+        rowsIgnored:
+          1,
+        friendlyMessage:
+          'Custo de produto excluido.',
+        summary: {
+          productCostId:
+            request.id,
+        },
+      },
+    );
+
     return {
       deleted:
         true,
@@ -1618,6 +1784,22 @@ export function deleteProductCost(
     console.error(
       'Erro ao excluir custo de produto:',
       error,
+    );
+
+    finishOperationLogInDatabase(
+      database,
+      {
+        operationId,
+        status:
+          'failed',
+        failedRows:
+          1,
+        errorCode:
+          'PRODUCT_COST_DELETE_FAILED',
+        friendlyMessage:
+          'Falha ao excluir custo de produto.',
+        technicalMessage,
+      },
     );
 
     return {
@@ -1805,4 +1987,3 @@ export function deleteOperatingExpense(
     };
   }
 }
-

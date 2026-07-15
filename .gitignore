@@ -92,3 +92,13 @@ typings/
 out/
 
 backup-etapa-5/
+coverage/
+dist/
+build/
+Planilhas/
+.tmp-electron-extract-test/
+*.db
+*.db-wal
+*.db-shm
+*.bak
+*.backup

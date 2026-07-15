@@ -37,6 +37,8 @@ import type {
   GetSavedShopeeBalanceImportsResponse,
   SaveShopeeBalanceImportRequest,
   SaveShopeeBalanceImportResponse,
+  SaveShopeeOrdersImportRequest,
+  SaveShopeeOrdersImportResponse,
 } from './shared/databaseImports';
 
 import type {
@@ -44,10 +46,38 @@ import type {
 } from './shared/dashboard';
 
 import type {
+  ProfitabilityPeriodRequest,
+  ProfitabilityResponse,
+} from './shared/profitability';
+
+import {
+  PROFITABILITY_IPC_CHANNELS,
+  type ProfitabilityElectronAPI,
+} from './shared/profitabilityApi';
+
+import type {
+  OperationLogComparisonRequest,
+  OperationLogComparisonResponse,
+  OperationLogDetailsRequest,
+  OperationLogDetailsResponse,
+  OperationLogDiagnosticRequest,
+  OperationLogDiagnosticResponse,
+  OperationLogsListRequest,
+  OperationLogsListResponse,
+} from './shared/operationLogs';
+
+import {
+  OPERATION_LOGS_IPC_CHANNELS,
+  type OperationLogsElectronAPI,
+} from './shared/operationLogsApi';
+
+import type {
   AnalyzeImportFilesResult,
   KuboElectronAPI,
   ParseShopeeBalanceRequest,
   ParseShopeeBalanceResponse,
+  ParseShopeeOrdersRequest,
+  ParseShopeeOrdersResponse,
   SelectImportFilesResult,
 } from './shared/imports';
 
@@ -64,6 +94,8 @@ const kuboElectronAPI:
 KuboElectronAPI &
 DatabaseElectronAPI &
 TransactionBreakdownElectronAPI &
+ProfitabilityElectronAPI &
+OperationLogsElectronAPI &
 CostsElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
@@ -87,6 +119,14 @@ CostsElectronAPI = {
       request,
     ),
 
+  parseShopeeOrdersReport: (
+    request: ParseShopeeOrdersRequest,
+  ): Promise<ParseShopeeOrdersResponse> =>
+    ipcRenderer.invoke(
+      IPC_CHANNELS.parseShopeeOrdersReport,
+      request,
+    ),
+
   getDatabaseHealth:
     () =>
       ipcRenderer.invoke(
@@ -100,6 +140,16 @@ CostsElectronAPI = {
     ipcRenderer.invoke(
       DATABASE_IPC_CHANNELS
         .saveShopeeBalanceImport,
+      request,
+    ),
+
+  saveShopeeOrdersImport: (
+    request:
+      SaveShopeeOrdersImportRequest,
+  ): Promise<SaveShopeeOrdersImportResponse> =>
+    ipcRenderer.invoke(
+      DATABASE_IPC_CHANNELS
+        .saveShopeeOrdersImport,
       request,
     ),
 
@@ -122,6 +172,61 @@ CostsElectronAPI = {
       ipcRenderer.invoke(
         TRANSACTION_BREAKDOWN_CHANNELS
           .getShopeeTransactionBreakdown,
+      ),
+
+  getShopeeProfitability:
+    (
+      request:
+        ProfitabilityPeriodRequest,
+    ): Promise<ProfitabilityResponse> =>
+      ipcRenderer.invoke(
+        PROFITABILITY_IPC_CHANNELS
+          .getShopeeProfitability,
+        request,
+      ),
+
+  listOperationLogs:
+    (
+      request:
+        OperationLogsListRequest,
+    ): Promise<OperationLogsListResponse> =>
+      ipcRenderer.invoke(
+        OPERATION_LOGS_IPC_CHANNELS
+          .listOperationLogs,
+        request,
+      ),
+
+  getOperationLogDetails:
+    (
+      request:
+        OperationLogDetailsRequest,
+    ): Promise<OperationLogDetailsResponse> =>
+      ipcRenderer.invoke(
+        OPERATION_LOGS_IPC_CHANNELS
+          .getOperationLogDetails,
+        request,
+      ),
+
+  compareOperationLogs:
+    (
+      request:
+        OperationLogComparisonRequest,
+    ): Promise<OperationLogComparisonResponse> =>
+      ipcRenderer.invoke(
+        OPERATION_LOGS_IPC_CHANNELS
+          .compareOperationLogs,
+        request,
+      ),
+
+  createOperationDiagnostic:
+    (
+      request:
+        OperationLogDiagnosticRequest,
+    ): Promise<OperationLogDiagnosticResponse> =>
+      ipcRenderer.invoke(
+        OPERATION_LOGS_IPC_CHANNELS
+          .createOperationDiagnostic,
+        request,
       ),
 
   getCosts:

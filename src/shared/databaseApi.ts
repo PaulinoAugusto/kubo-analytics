@@ -6,6 +6,8 @@ import type {
   GetSavedShopeeBalanceImportsResponse,
   SaveShopeeBalanceImportRequest,
   SaveShopeeBalanceImportResponse,
+  SaveShopeeOrdersImportRequest,
+  SaveShopeeOrdersImportResponse,
 } from './databaseImports';
 
 import type {
@@ -18,6 +20,9 @@ export const DATABASE_IPC_CHANNELS = {
 
   saveShopeeBalanceImport:
     'database:save-shopee-balance-import',
+
+  saveShopeeOrdersImport:
+    'database:save-shopee-orders-import',
 
   getSavedShopeeBalanceImports:
     'database:get-saved-shopee-balance-imports',
@@ -34,6 +39,11 @@ export interface DatabaseElectronAPI {
     request:
       SaveShopeeBalanceImportRequest,
   ) => Promise<SaveShopeeBalanceImportResponse>;
+
+  saveShopeeOrdersImport: (
+    request:
+      SaveShopeeOrdersImportRequest,
+  ) => Promise<SaveShopeeOrdersImportResponse>;
 
   getSavedShopeeBalanceImports: (
   ) => Promise<GetSavedShopeeBalanceImportsResponse>;

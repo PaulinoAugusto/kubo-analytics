@@ -11,6 +11,14 @@ import type {
 } from './shared/imports';
 
 import type {
+  ProfitabilityElectronAPI,
+} from './shared/profitabilityApi';
+
+import type {
+  OperationLogsElectronAPI,
+} from './shared/operationLogsApi';
+
+import type {
   TransactionBreakdownElectronAPI,
 } from './shared/transactionBreakdownApi';
 
@@ -20,6 +28,8 @@ declare global {
       KuboElectronAPI &
       DatabaseElectronAPI &
       TransactionBreakdownElectronAPI &
+      ProfitabilityElectronAPI &
+      OperationLogsElectronAPI &
       CostsElectronAPI;
   }
 }

@@ -1,19 +1,27 @@
-import { useState } from 'react';
+import {
+  useCallback,
+  useState,
+} from 'react';
 import CostsPanel from './components/CostsPanel';
 import DatabaseHealthPanel from './components/DatabaseHealthPanel';
 import OverviewDashboardPanel from './components/OverviewDashboardPanel';
+import OperationHistoryPanel from './components/OperationHistoryPanel';
+import ProfitabilityPanel from './components/ProfitabilityPanel';
 import SavedImportsPanel from './components/SavedImportsPanel';
 import TransactionBreakdownPanel from './components/TransactionBreakdownPanel';
 
 import type {
   ImportFileAnalysis,
+  ImportReportType,
   ImportSheetSummary,
   SelectedImportFile,
   ShopeeBalanceParseResult,
+  ShopeeOrdersParseResult,
 } from './shared/imports';
 
 import type {
   SaveShopeeBalanceImportResponse,
+  SaveShopeeOrdersImportResponse,
 } from './shared/databaseImports';
 
 type SectionId =
@@ -22,6 +30,7 @@ type SectionId =
   | 'ads'
   | 'products'
   | 'profitability'
+  | 'history'
   | 'inventory'
   | 'ai'
   | 'settings';
@@ -48,11 +57,16 @@ interface ProcessedShopeeReport {
   sheet:
     ImportSheetSummary;
 
+  reportType:
+    ImportReportType;
+
   result:
-    ShopeeBalanceParseResult;
+    | ShopeeBalanceParseResult
+    | ShopeeOrdersParseResult;
 
   saveResponse:
-    SaveShopeeBalanceImportResponse;
+    | SaveShopeeBalanceImportResponse
+    | SaveShopeeOrdersImportResponse;
 }
 
 const navigationItems: NavigationItem[] = [
@@ -80,6 +94,11 @@ const navigationItems: NavigationItem[] = [
     id: 'profitability',
     label: 'Rentabilidade',
     abbreviation: 'RE',
+  },
+  {
+    id: 'history',
+    label: 'HistÃ³rico de ExecuÃ§Ãµes',
+    abbreviation: 'HI',
   },
   {
     id: 'inventory',
@@ -110,6 +129,8 @@ const sectionDescriptions: Record<SectionId, string> = {
     'Compare o desempenho dos produtos, anúncios e variações por SKU.',
   profitability:
     'Calcule margem, lucro de contribuição, taxas, custos e ponto de equilíbrio.',
+  history:
+    'Consulte execucoes, auditoria, duplicidades, falhas e comparacoes entre importacoes.',
   inventory:
     'Acompanhe cobertura de estoque, giro, ruptura e necessidade de reposição.',
   ai:
@@ -167,6 +188,22 @@ function formatConfidence(
   );
 
   return `${percentage}%`;
+}
+
+function isShopeeBalanceResult(
+  result:
+    | ShopeeBalanceParseResult
+    | ShopeeOrdersParseResult,
+): result is ShopeeBalanceParseResult {
+  return 'transactions' in result;
+}
+
+function isShopeeOrdersResult(
+  result:
+    | ShopeeBalanceParseResult
+    | ShopeeOrdersParseResult,
+): result is ShopeeOrdersParseResult {
+  return 'orderLines' in result;
 }
 
 function getVisibleHeaders(
@@ -255,6 +292,27 @@ function App() {
   ] = useState<string | null>(
     null,
   );
+
+  const [
+    profitabilityRefreshKey,
+    setProfitabilityRefreshKey,
+  ] = useState(0);
+
+  const [
+    operationHistoryRefreshKey,
+    setOperationHistoryRefreshKey,
+  ] = useState(0);
+
+  const refreshOperationHistory =
+    useCallback(
+      () => {
+        setOperationHistoryRefreshKey(
+          (currentKey) =>
+            currentKey + 1,
+        );
+      },
+      [],
+    );
 
   const activeNavigationItem =
     navigationItems.find(
@@ -420,7 +478,10 @@ function App() {
           if (
             sheet.identification
               .reportType ===
-            'shopee_balance_transactions'
+              'shopee_balance_transactions' ||
+            sheet.identification
+              .reportType ===
+              'shopee_orders'
           ) {
             targets.push({
               file:
@@ -453,6 +514,96 @@ function App() {
 
   try {
     for (const target of targets) {
+      const reportType =
+        target.sheet.identification
+          .reportType;
+
+      if (
+        reportType ===
+        'shopee_orders'
+      ) {
+        const parseResponse =
+          await window.kuboAPI
+            .parseShopeeOrdersReport({
+              filePath:
+                target.file.path,
+
+              sheetName:
+                target.sheet.name,
+            });
+
+        if (
+          parseResponse.error ||
+          !parseResponse.result
+        ) {
+          processingErrors.push(
+            `${target.file.name}: ` +
+            `${
+              parseResponse.error ??
+              'erro desconhecido durante o processamento.'
+            }`,
+          );
+
+          continue;
+        }
+
+        const saveResponse =
+          await window.kuboAPI
+            .saveShopeeOrdersImport({
+              operationId:
+                parseResponse.operationId,
+
+              file:
+                target.file,
+
+              sheet:
+                target.sheet,
+
+              result:
+                parseResponse.result,
+            });
+
+        processedResults.push({
+          key:
+            `${target.file.path}::` +
+            `${target.sheet.name}`,
+
+          filePath:
+            target.file.path,
+
+          fileName:
+            target.file.name,
+
+          sheetName:
+            target.sheet.name,
+
+          file:
+            target.file,
+
+          sheet:
+            target.sheet,
+
+          reportType,
+
+          result:
+            parseResponse.result,
+
+          saveResponse,
+        });
+
+        if (
+          saveResponse.status ===
+          'error'
+        ) {
+          processingErrors.push(
+            `${target.file.name}: ` +
+            `${saveResponse.message}`,
+          );
+        }
+
+        continue;
+      }
+
       const parseResponse =
         await window.kuboAPI
           .parseShopeeBalanceReport({
@@ -481,6 +632,9 @@ function App() {
       const saveResponse =
         await window.kuboAPI
           .saveShopeeBalanceImport({
+            operationId:
+              parseResponse.operationId,
+
             file:
               target.file,
 
@@ -511,6 +665,8 @@ function App() {
         sheet:
           target.sheet,
 
+        reportType,
+
         result:
           parseResponse.result,
 
@@ -531,6 +687,27 @@ function App() {
     setProcessedReports(
       processedResults,
     );
+
+    if (
+      processedResults.some(
+        (result) =>
+          result.reportType ===
+          'shopee_orders' &&
+          result.saveResponse.status !==
+          'error',
+      )
+    ) {
+      setProfitabilityRefreshKey(
+        (currentKey) =>
+          currentKey + 1,
+      );
+    }
+
+    if (
+      processedResults.length > 0
+    ) {
+      refreshOperationHistory();
+    }
 
     if (
       processingErrors.length > 0
@@ -825,9 +1002,34 @@ function App() {
         )}
 
         {activeSection ===
+          'history' && (
+          <OperationHistoryPanel
+            refreshKey={
+              operationHistoryRefreshKey
+            }
+          />
+        )}
+
+        {activeSection ===
           'profitability' && (
           <div className="dashboard-content">
-            <CostsPanel />
+            <ProfitabilityPanel
+              refreshKey={
+                profitabilityRefreshKey
+              }
+              onRefreshed={
+                refreshOperationHistory
+              }
+            />
+            <CostsPanel
+              onDataChanged={() => {
+                setProfitabilityRefreshKey(
+                  (currentKey) =>
+                    currentKey + 1,
+                );
+                refreshOperationHistory();
+              }}
+            />
           </div>
         )}
 
@@ -1138,37 +1340,78 @@ function ImportsContent({
       (
         currentSummary,
         report,
-      ) => ({
-        totalRows:
-          currentSummary.totalRows +
-          report.result.summary
-            .totalRows,
+      ) => {
+        const commonSummary = {
+          totalRows:
+            currentSummary.totalRows +
+            report.result.summary
+              .totalRows,
 
-        parsedRows:
-          currentSummary.parsedRows +
-          report.result.summary
-            .parsedRows,
+          parsedRows:
+            currentSummary.parsedRows +
+            report.result.summary
+              .parsedRows,
 
-        invalidRows:
-          currentSummary.invalidRows +
-          report.result.summary
-            .invalidRows,
+          invalidRows:
+            currentSummary.invalidRows +
+            report.result.summary
+              .invalidRows,
 
-        inflow:
-          currentSummary.inflow +
-          report.result.summary
-            .inflow,
+          inflow:
+            currentSummary.inflow,
 
-        outflow:
-          currentSummary.outflow +
-          report.result.summary
-            .outflow,
+          outflow:
+            currentSummary.outflow,
 
-        netMovement:
-          currentSummary.netMovement +
-          report.result.summary
-            .netMovement,
-      }),
+          netMovement:
+            currentSummary.netMovement,
+
+          orders:
+            currentSummary.orders,
+
+          orderItems:
+            currentSummary.orderItems,
+        };
+
+        if (
+          isShopeeBalanceResult(
+            report.result,
+          )
+        ) {
+          return {
+            ...commonSummary,
+
+            inflow:
+              commonSummary.inflow +
+              report.result.summary
+                .inflow,
+
+            outflow:
+              commonSummary.outflow +
+              report.result.summary
+                .outflow,
+
+            netMovement:
+              commonSummary.netMovement +
+              report.result.summary
+                .netMovement,
+          };
+        }
+
+        return {
+          ...commonSummary,
+
+          orders:
+            commonSummary.orders +
+            report.result.summary
+              .uniqueOrders,
+
+          orderItems:
+            commonSummary.orderItems +
+            report.result.summary
+              .parsedRows,
+        };
+      },
 
       {
         totalRows: 0,
@@ -1177,6 +1420,8 @@ function ImportsContent({
         inflow: 0,
         outflow: 0,
         netMovement: 0,
+        orders: 0,
+        orderItems: 0,
       },
     );
 
@@ -1809,29 +2054,56 @@ function ImportsContent({
                         </span>
 
                         <span>
-                          Entradas:{' '}
-                          {formatCurrency(
-                            report.result.summary.inflow,
-                          )}
+                          {isShopeeOrdersResult(report.result)
+                            ? 'Pedidos'
+                            : 'Entradas'}
+                          :{' '}
+                          {isShopeeBalanceResult(report.result)
+                            ? formatCurrency(
+                              report.result.summary.inflow,
+                            )
+                            : report.result.summary.uniqueOrders.toLocaleString(
+                              'pt-BR',
+                            )}
                           {' · '}
-                          Saídas:{' '}
+                          {isShopeeOrdersResult(report.result)
+                            ? 'Itens'
+                            : 'Saídas'}
+                          :{' '}
+                          {isShopeeBalanceResult(report.result)
+                            ? formatCurrency(
+                              report.result.summary.outflow,
+                            )
+                            : report.result.summary.parsedRows.toLocaleString(
+                              'pt-BR',
+                            )}
+                        </span>
+
+                        <span>
+                          {isShopeeOrdersResult(report.result)
+                            ? 'Faturamento'
+                            : 'Movimento líquido'}
+                          :{' '}
                           {formatCurrency(
-                            report.result.summary.outflow,
+                            isShopeeBalanceResult(report.result)
+                              ? report.result.summary.netMovement
+                              : report.result.summary.productSubtotal,
                           )}
                         </span>
 
                         <span>
-                          Movimento líquido:{' '}
+                          {isShopeeOrdersResult(report.result)
+                            ? 'Taxas do pedido'
+                            : 'Saldo após a última transação lida'}
+                          :{' '}
                           {formatCurrency(
-                            report.result.summary.netMovement,
-                          )}
-                        </span>
-
-                        <span>
-                          Saldo após a última
-                          transação lida:{' '}
-                          {formatCurrency(
-                            report.result.summary.endingBalance,
+                            isShopeeBalanceResult(report.result)
+                              ? report.result.summary.endingBalance
+                              : (
+                                report.result.summary.transactionFees +
+                                report.result.summary.netCommissionFees +
+                                report.result.summary.netServiceFees
+                              ),
                           )}
                         </span>
                           <span>
@@ -2304,6 +2576,11 @@ function SectionPlaceholder({
       abbreviation: 'RE',
       message:
         'Aqui serão calculados margem, lucro, taxas e ponto de equilíbrio.',
+    },
+    history: {
+      abbreviation: 'HI',
+      message:
+        'Aqui serao consultadas execucoes, auditoria e comparacoes de importacao.',
     },
     inventory: {
       abbreviation: 'ES',

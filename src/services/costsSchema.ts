@@ -2,6 +2,56 @@ import type {
   DatabaseSync,
 } from 'node:sqlite';
 
+function getExistingColumns(
+  database: DatabaseSync,
+  tableName: string,
+): Set<string> {
+  const rows =
+    database
+      .prepare(
+        `PRAGMA table_info(${tableName});`,
+      )
+      .all() as Array<{
+      name:
+        string;
+    }>;
+
+  return new Set(
+    rows.map(
+      (row) =>
+        row.name,
+    ),
+  );
+}
+
+function addColumnIfMissing(
+  database: DatabaseSync,
+  tableName: string,
+  columnName: string,
+  columnDefinition: string,
+): void {
+  const existingColumns =
+    getExistingColumns(
+      database,
+      tableName,
+    );
+
+  if (
+    existingColumns.has(
+      columnName,
+    )
+  ) {
+    return;
+  }
+
+  database.exec(`
+    ALTER TABLE
+      ${tableName}
+    ADD COLUMN
+      ${columnDefinition};
+  `);
+}
+
 export function ensureCostsSchema(
   database: DatabaseSync,
 ): void {
@@ -185,6 +235,22 @@ export function ensureCostsSchema(
     ON
       operating_expenses (
         category
+      );
+  `);
+
+  addColumnIfMissing(
+    database,
+    'product_costs',
+    'effective_to',
+    'effective_to TEXT',
+  );
+
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS
+      idx_product_costs_effective_to
+    ON
+      product_costs (
+        effective_to
       );
   `);
 }
