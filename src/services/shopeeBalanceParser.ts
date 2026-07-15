@@ -1,11 +1,15 @@
 import * as XLSX from 'xlsx';
 
 import type {
+  ImportProblem,
   ShopeeBalanceParseResult,
   ShopeeBalanceTransaction,
   TransactionDirection,
   TransactionStatus,
 } from '../shared/imports';
+import {
+  summarizeImportProblems,
+} from '../shared/importProblems';
 
 const MAXIMUM_HEADER_SEARCH_ROWS = 30;
 const MAXIMUM_REPORTED_ERRORS = 20;
@@ -730,6 +734,62 @@ function isEmptyRow(
   );
 }
 
+function createProblem({
+  rowNumber,
+  columnName,
+  receivedValue,
+  code,
+  level,
+  technicalMessage,
+  friendlyMessage,
+  suggestion,
+}: {
+  rowNumber: number | null;
+  columnName: string | null;
+  receivedValue: unknown;
+  code: string;
+  level: ImportProblem['level'];
+  technicalMessage: string;
+  friendlyMessage: string;
+  suggestion: string;
+}): ImportProblem {
+  return {
+    reportType: 'shopee_balance_transactions',
+    fileName: null,
+    sheetName: null,
+    rowNumber,
+    columnName,
+    receivedValue:
+      receivedValue === null ||
+      receivedValue === undefined
+        ? null
+        : String(receivedValue).slice(0, 120),
+    code,
+    level,
+    technicalMessage,
+    friendlyMessage,
+    suggestion,
+    occurredAt: new Date().toISOString(),
+    context: {},
+  };
+}
+
+function isKnownHeader(
+  header: string,
+): boolean {
+  const normalizedHeader =
+    normalizeText(header);
+
+  return Object
+    .values(HEADER_ALIASES)
+    .some(
+      (aliases) =>
+        aliases
+          .map(normalizeText)
+          .includes(normalizedHeader),
+    );
+}
+
 export function parseShopeeBalanceWorksheet(
   worksheet: XLSX.WorkSheet,
 ): ShopeeBalanceParseResult {
@@ -782,6 +842,7 @@ export function parseShopeeBalanceWorksheet(
   ShopeeBalanceTransaction[] = [];
 
   const errors: string[] = [];
+  const problems: ImportProblem[] = [];
 
   let totalRows = 0;
   let invalidRows = 0;
@@ -789,6 +850,31 @@ export function parseShopeeBalanceWorksheet(
   let outflow = 0;
   let endingBalance: number | null = null;
   let endingBalanceDate: string | null = null;
+
+  headers.forEach(
+    (header) => {
+      if (
+        !isKnownHeader(header) &&
+        !/^Coluna \d+$/.test(header)
+      ) {
+        problems.push(
+          createProblem({
+            rowNumber: headerRowIndex + 1,
+            columnName: header,
+            receivedValue: header,
+            code: 'UNKNOWN_HEADER',
+            level: 'warning',
+            technicalMessage:
+              `Header not mapped: ${header}`,
+            friendlyMessage:
+              'A planilha possui um cabecalho nao reconhecido.',
+            suggestion:
+              'Confira se o arquivo exportado e um relatorio de saldo da Shopee.',
+          }),
+        );
+      }
+    },
+  );
 
   for (
     let rowIndex = headerRowIndex + 1;
@@ -803,28 +889,73 @@ export function parseShopeeBalanceWorksheet(
     );
 
     if (isEmptyRow(raw)) {
+      problems.push(
+        createProblem({
+          rowNumber: rowIndex + 1,
+          columnName: null,
+          receivedValue: null,
+          code: 'EMPTY_ROW',
+          level: 'warning',
+          technicalMessage: 'Empty row ignored.',
+          friendlyMessage:
+            'Uma linha vazia foi ignorada.',
+          suggestion:
+            'Remova linhas vazias do relatorio se quiser reduzir avisos.',
+        }),
+      );
       continue;
     }
 
     totalRows += 1;
 
-    const amount = parseNumber(
+    const rawAmount =
       getRowValue(
         worksheet,
         rowIndex,
         range.s.c,
         canonicalHeaders.amount,
-      ),
+      );
+
+    const amount = parseNumber(
+      rawAmount,
     );
 
-    const date = parseDate(
+    const rawDate =
       getRowValue(
         worksheet,
         rowIndex,
         range.s.c,
         canonicalHeaders.date,
-      ),
+      );
+
+    const date = parseDate(
+      rawDate,
     );
+
+    if (
+      rawDate !== null &&
+      String(rawDate).trim() !== '' &&
+      date === null
+    ) {
+      problems.push(
+        createProblem({
+          rowNumber: rowIndex + 1,
+          columnName:
+            canonicalHeaders.date === null
+              ? 'Data'
+              : headers[canonicalHeaders.date],
+          receivedValue: rawDate,
+          code: 'INVALID_DATE',
+          level: 'warning',
+          technicalMessage:
+            'Date value could not be parsed.',
+          friendlyMessage:
+            'A data da linha nao pode ser interpretada.',
+          suggestion:
+            'Use uma data valida, por exemplo 31/07/2026.',
+        }),
+      );
+    }
 
     const description = String(
       getRowValue(
@@ -879,7 +1010,48 @@ export function parseShopeeBalanceWorksheet(
         );
       }
 
+      problems.push(
+        createProblem({
+          rowNumber: rowIndex + 1,
+          columnName: null,
+          receivedValue: JSON.stringify(raw),
+          code: 'ROW_REJECTED',
+          level: 'error',
+          technicalMessage:
+            'Row has no date, amount or description.',
+          friendlyMessage:
+            'A linha nao possui dados suficientes para importacao.',
+          suggestion:
+            'Preencha data, valor ou descricao, ou remova a linha.',
+        }),
+      );
+
       continue;
+    }
+
+    if (
+      rawAmount !== null &&
+      String(rawAmount).trim() !== '' &&
+      amount === null
+    ) {
+      problems.push(
+        createProblem({
+          rowNumber: rowIndex + 1,
+          columnName:
+            canonicalHeaders.amount === null
+              ? 'Valor'
+              : headers[canonicalHeaders.amount],
+          receivedValue: rawAmount,
+          code: 'INVALID_MONEY',
+          level: 'warning',
+          technicalMessage:
+            'Money value could not be parsed.',
+          friendlyMessage:
+            'O valor monetario da linha nao pode ser interpretado.',
+          suggestion:
+            'Use valores como 1234,56 ou 1.234,56.',
+        }),
+      );
     }
 
     const transaction:
@@ -976,5 +1148,12 @@ export function parseShopeeBalanceWorksheet(
     },
 
     errors,
+    problems,
+    problemSummary:
+      summarizeImportProblems({
+        validRows: transactions.length,
+        rejectedRows: invalidRows,
+        problems,
+      }),
   };
 }

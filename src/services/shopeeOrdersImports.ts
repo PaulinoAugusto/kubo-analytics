@@ -1081,6 +1081,13 @@ export function saveShopeeOrdersImportInDatabase(
           insertedItems,
           sheetName:
             request.sheet.name,
+          importProblems:
+            request.result.problemSummary
+              ? {
+                ...request.result
+                  .problemSummary,
+              }
+              : null,
         },
       },
     );

@@ -674,6 +674,13 @@ export function saveShopeeBalanceImportInDatabase(
             request.result.summary.inflow,
           outflow:
             request.result.summary.outflow,
+          importProblems:
+            request.result.problemSummary
+              ? {
+                ...request.result
+                  .problemSummary,
+              }
+              : null,
         },
       },
     );

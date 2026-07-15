@@ -1,10 +1,14 @@
 import {
+  useEffect,
   useState,
 } from 'react';
 
 import type {
   DatabaseHealthReport,
 } from '../shared/database';
+import type {
+  DatabaseBackupInfo,
+} from '../shared/databaseBackup';
 
 const tableLabels:
 Record<string, string> = {
@@ -33,6 +37,41 @@ function getTableLabel(
   );
 }
 
+function formatDateTime(
+  value:
+    string,
+): string {
+  return new Intl.DateTimeFormat(
+    'pt-BR',
+    {
+      dateStyle:
+        'short',
+      timeStyle:
+        'short',
+    },
+  ).format(
+    new Date(value),
+  );
+}
+
+function formatFileSize(
+  sizeInBytes:
+    number,
+): string {
+  if (sizeInBytes < 1024) {
+    return `${sizeInBytes} bytes`;
+  }
+
+  const sizeInKilobytes =
+    sizeInBytes / 1024;
+
+  if (sizeInKilobytes < 1024) {
+    return `${sizeInKilobytes.toFixed(1)} KB`;
+  }
+
+  return `${(sizeInKilobytes / 1024).toFixed(2)} MB`;
+}
+
 function DatabaseHealthPanel() {
   const [
     report,
@@ -51,6 +90,119 @@ function DatabaseHealthPanel() {
     setError,
   ] = useState<string | null>(
     null,
+  );
+
+  const [
+    backups,
+    setBackups,
+  ] = useState<DatabaseBackupInfo[]>([]);
+
+  const [
+    isLoadingBackups,
+    setIsLoadingBackups,
+  ] = useState(false);
+
+  const [
+    isCreatingBackup,
+    setIsCreatingBackup,
+  ] = useState(false);
+
+  const [
+    backupError,
+    setBackupError,
+  ] = useState<string | null>(
+    null,
+  );
+
+  async function loadBackups() {
+    setIsLoadingBackups(true);
+    setBackupError(null);
+
+    try {
+      const response =
+        await window.kuboAPI
+          .listDatabaseBackups();
+
+      if (response.error) {
+        setBackups([]);
+        setBackupError(
+          response.error,
+        );
+        return;
+      }
+
+      setBackups(
+        response.backups,
+      );
+    } catch (requestError) {
+      console.error(
+        'Erro ao listar backups:',
+        requestError,
+      );
+
+      setBackups([]);
+      setBackupError(
+        'Nao foi possivel listar os backups.',
+      );
+    } finally {
+      setIsLoadingBackups(false);
+    }
+  }
+
+  async function createBackup() {
+    setIsCreatingBackup(true);
+    setBackupError(null);
+
+    try {
+      const response =
+        await window.kuboAPI
+          .createDatabaseBackup();
+
+      if (
+        response.error ||
+        !response.backup
+      ) {
+        setBackupError(
+          response.error ??
+          'Nao foi possivel criar o backup.',
+        );
+        return;
+      }
+
+      await loadBackups();
+    } catch (requestError) {
+      console.error(
+        'Erro ao criar backup:',
+        requestError,
+      );
+
+      setBackupError(
+        'Nao foi possivel criar o backup.',
+      );
+    } finally {
+      setIsCreatingBackup(false);
+    }
+  }
+
+  async function openBackupsFolder() {
+    setBackupError(null);
+
+    const response =
+      await window.kuboAPI
+        .openDatabaseBackupsFolder();
+
+    if (response.error) {
+      setBackupError(
+        response.error,
+      );
+    }
+  }
+
+  useEffect(
+    () => {
+      void loadBackups();
+    },
+    [],
   );
 
   async function loadDatabaseHealth() {
@@ -424,6 +576,146 @@ function DatabaseHealthPanel() {
             </div>
           )}
         </article>
+      </section>
+
+      <section className="panel">
+        <div className="panel-header">
+          <div>
+            <span className="panel-eyebrow">
+              Seguranca dos dados
+            </span>
+
+            <h2>
+              Backups do banco SQLite
+            </h2>
+          </div>
+
+          <div className="panel-actions">
+            <button
+              className="primary-button"
+              type="button"
+              disabled={
+                isCreatingBackup
+              }
+              onClick={() => {
+                void createBackup();
+              }}
+            >
+              {isCreatingBackup
+                ? 'Criando...'
+                : 'Criar backup'}
+            </button>
+
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={
+                isLoadingBackups
+              }
+              onClick={() => {
+                void loadBackups();
+              }}
+            >
+              Atualizar lista
+            </button>
+
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => {
+                void openBackupsFolder();
+              }}
+            >
+              Abrir pasta
+            </button>
+          </div>
+        </div>
+
+        {backupError && (
+          <div className="alert-card">
+            {backupError}
+          </div>
+        )}
+
+        {isLoadingBackups ? (
+          <div className="empty-chart">
+            Carregando backups...
+          </div>
+        ) : backups.length === 0 ? (
+          <div className="empty-chart">
+            <div className="placeholder-icon">
+              BK
+            </div>
+
+            <strong>
+              Nenhum backup encontrado
+            </strong>
+
+            <p>
+              Crie um backup manual antes de
+              alteracoes importantes ou
+              importacoes extensas.
+            </p>
+          </div>
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>
+                    Criado em
+                  </th>
+                  <th>
+                    Arquivo
+                  </th>
+                  <th>
+                    Tamanho
+                  </th>
+                  <th>
+                    Status
+                  </th>
+                  <th>
+                    Caminho
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {backups.map(
+                  (backup) => (
+                    <tr key={backup.filePath}>
+                      <td>
+                        {formatDateTime(
+                          backup.createdAt,
+                        )}
+                      </td>
+                      <td>
+                        {backup.fileName}
+                      </td>
+                      <td>
+                        {formatFileSize(
+                          backup.sizeBytes,
+                        )}
+                      </td>
+                      <td>
+                        <span className="status-badge">
+                          {backup.status === 'valid'
+                            ? 'Valido'
+                            : backup.status === 'invalid'
+                              ? 'Invalido'
+                              : 'Falhou'}
+                        </span>
+                      </td>
+                      <td title={backup.filePath}>
+                        {backup.filePath}
+                      </td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

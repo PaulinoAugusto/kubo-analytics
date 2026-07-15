@@ -133,6 +133,28 @@ CostsElectronAPI = {
         DATABASE_IPC_CHANNELS.getHealth,
       ),
 
+  createDatabaseBackup:
+    (request) =>
+      ipcRenderer.invoke(
+        DATABASE_IPC_CHANNELS
+          .createBackup,
+        request,
+      ),
+
+  listDatabaseBackups:
+    () =>
+      ipcRenderer.invoke(
+        DATABASE_IPC_CHANNELS
+          .listBackups,
+      ),
+
+  openDatabaseBackupsFolder:
+    () =>
+      ipcRenderer.invoke(
+        DATABASE_IPC_CHANNELS
+          .openBackupsFolder,
+      ),
+
   saveShopeeBalanceImport: (
     request:
       SaveShopeeBalanceImportRequest,

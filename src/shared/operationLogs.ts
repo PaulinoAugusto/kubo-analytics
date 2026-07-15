@@ -24,6 +24,8 @@ export const OPERATION_LOG_OPERATION_TYPES = [
   'product_cost_update',
   'product_cost_delete',
   'profitability_refresh',
+  'database_backup',
+  'database_migration',
 ] as const;
 
 export type OperationLogOperationType =

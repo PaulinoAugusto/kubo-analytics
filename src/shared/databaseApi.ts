@@ -1,6 +1,12 @@
 import type {
   DatabaseHealthResponse,
 } from './database';
+import type {
+  CreateDatabaseBackupRequest,
+  CreateDatabaseBackupResponse,
+  ListDatabaseBackupsResponse,
+  OpenDatabaseBackupsFolderResponse,
+} from './databaseBackup';
 
 import type {
   GetSavedShopeeBalanceImportsResponse,
@@ -18,6 +24,15 @@ export const DATABASE_IPC_CHANNELS = {
   getHealth:
     'database:get-health',
 
+  createBackup:
+    'database:create-backup',
+
+  listBackups:
+    'database:list-backups',
+
+  openBackupsFolder:
+    'database:open-backups-folder',
+
   saveShopeeBalanceImport:
     'database:save-shopee-balance-import',
 
@@ -34,6 +49,17 @@ export const DATABASE_IPC_CHANNELS = {
 export interface DatabaseElectronAPI {
   getDatabaseHealth: (
   ) => Promise<DatabaseHealthResponse>;
+
+  createDatabaseBackup: (
+    request?:
+      CreateDatabaseBackupRequest,
+  ) => Promise<CreateDatabaseBackupResponse>;
+
+  listDatabaseBackups: (
+  ) => Promise<ListDatabaseBackupsResponse>;
+
+  openDatabaseBackupsFolder: (
+  ) => Promise<OpenDatabaseBackupsFolderResponse>;
 
   saveShopeeBalanceImport: (
     request:

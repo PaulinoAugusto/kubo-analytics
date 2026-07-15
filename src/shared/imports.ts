@@ -12,6 +12,12 @@ export const IPC_CHANNELS = {
     'imports:parse-shopee-orders-report',
 } as const;
 
+export type {
+  ImportProblem,
+  ImportProblemLevel,
+  ImportProblemSummary,
+} from './importProblems';
+
 export type MarketplaceId =
   | 'shopee'
   | 'tiktok_shop'
@@ -114,6 +120,8 @@ export interface ShopeeBalanceParseResult {
   transactions: ShopeeBalanceTransaction[];
   summary: ShopeeBalanceParseSummary;
   errors: string[];
+  problems?: import('./importProblems').ImportProblem[];
+  problemSummary?: import('./importProblems').ImportProblemSummary;
 }
 
 export interface ParseShopeeBalanceRequest {
@@ -254,6 +262,12 @@ export interface ShopeeOrdersParseResult {
 
   errors:
     string[];
+
+  problems?:
+    import('./importProblems').ImportProblem[];
+
+  problemSummary?:
+    import('./importProblems').ImportProblemSummary;
 }
 
 export interface ParseShopeeOrdersRequest {
