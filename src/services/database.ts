@@ -16,6 +16,9 @@ import {
   ensureCostsSchema,
 } from './costsSchema';
 import {
+  ensureInventorySchema,
+} from './inventorySchema';
+import {
   ensureShopeeOrdersSchema,
 } from './shopeeOrdersSchema';
 import {
@@ -67,6 +70,8 @@ const EXPECTED_DATABASE_TABLES = [
   'products',
   'product_external_mappings',
   'product_audit_logs',
+  'inventory_locations',
+  'inventory_movements',
 ] as const;
 
 function createDatabaseSchema(
@@ -459,6 +464,10 @@ DatabaseState {
     );
 
     ensureProductsSchema(
+      connection,
+    );
+
+    ensureInventorySchema(
       connection,
     );
 

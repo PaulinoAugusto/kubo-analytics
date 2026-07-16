@@ -9,6 +9,9 @@ import type {
 import type {
   KuboElectronAPI,
 } from './shared/imports';
+import type {
+  InventoryElectronAPI,
+} from './shared/inventoryApi';
 
 import type {
   ProfitabilityElectronAPI,
@@ -34,7 +37,8 @@ declare global {
       ProfitabilityElectronAPI &
       OperationLogsElectronAPI &
       CostsElectronAPI &
-      ProductsElectronAPI;
+      ProductsElectronAPI &
+      InventoryElectronAPI;
   }
 }
 

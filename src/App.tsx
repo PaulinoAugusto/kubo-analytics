@@ -4,6 +4,7 @@ import {
 } from 'react';
 import CostsPanel from './components/CostsPanel';
 import DatabaseHealthPanel from './components/DatabaseHealthPanel';
+import InventoryPanel from './components/InventoryPanel';
 import OverviewDashboardPanel from './components/OverviewDashboardPanel';
 import OperationHistoryPanel from './components/OperationHistoryPanel';
 import ProfitabilityPanel from './components/ProfitabilityPanel';
@@ -1040,6 +1041,11 @@ function App() {
         )}
 
         {activeSection ===
+          'inventory' && (
+          <InventoryPanel />
+        )}
+
+        {activeSection ===
           'settings' && (
           <DatabaseHealthPanel />
         )}
@@ -1052,6 +1058,8 @@ function App() {
             'profitability' &&
           activeSection !==
             'products' &&
+          activeSection !==
+            'inventory' &&
           activeSection !==
             'settings' && (
             <SectionPlaceholder

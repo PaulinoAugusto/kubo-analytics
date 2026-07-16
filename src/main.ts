@@ -32,6 +32,9 @@ import {
   registerCostsIpcHandlers,
 } from './services/costsIpc';
 import {
+  registerInventoryIpcHandlers,
+} from './services/inventoryIpc';
+import {
   registerDatabaseImportIpcHandler,
 } from './services/databaseImportIpc';
 import {
@@ -1357,6 +1360,7 @@ registerProfitabilityIpcHandler();
 registerOperationLogsIpcHandler();
 registerCostsIpcHandlers();
 registerProductsIpcHandlers();
+registerInventoryIpcHandlers();
 
 void app
   .whenReady()

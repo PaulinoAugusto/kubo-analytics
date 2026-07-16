@@ -26,6 +26,7 @@ export const OPERATION_LOG_OPERATION_TYPES = [
   'product_master_create',
   'product_master_update',
   'product_mapping_upsert',
+  'inventory_movement_create',
   'profitability_refresh',
 ] as const;
 

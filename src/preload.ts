@@ -32,6 +32,20 @@ import type {
 import {
   DATABASE_IPC_CHANNELS,
 } from './shared/databaseApi';
+import {
+  INVENTORY_IPC_CHANNELS,
+  type InventoryElectronAPI,
+} from './shared/inventoryApi';
+import type {
+  CreateInventoryLocationRequest,
+  CreateInventoryLocationResponse,
+  CreateInventoryMovementRequest,
+  CreateInventoryMovementResponse,
+  ListInventoryBalancesRequest,
+  ListInventoryBalancesResponse,
+  ListInventoryMovementsRequest,
+  ListInventoryMovementsResponse,
+} from './shared/inventory';
 
 import type {
   GetSavedShopeeBalanceImportsResponse,
@@ -116,7 +130,8 @@ TransactionBreakdownElectronAPI &
 ProfitabilityElectronAPI &
 OperationLogsElectronAPI &
 CostsElectronAPI &
-ProductsElectronAPI = {
+ProductsElectronAPI &
+InventoryElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -411,6 +426,50 @@ ProductsElectronAPI = {
       ipcRenderer.invoke(
         PRODUCTS_IPC_CHANNELS
           .listProductLinkIssues,
+        request,
+      ),
+
+  createInventoryLocation:
+    (
+      request:
+        CreateInventoryLocationRequest,
+    ): Promise<CreateInventoryLocationResponse> =>
+      ipcRenderer.invoke(
+        INVENTORY_IPC_CHANNELS
+          .createLocation,
+        request,
+      ),
+
+  createInventoryMovement:
+    (
+      request:
+        CreateInventoryMovementRequest,
+    ): Promise<CreateInventoryMovementResponse> =>
+      ipcRenderer.invoke(
+        INVENTORY_IPC_CHANNELS
+          .createMovement,
+        request,
+      ),
+
+  listInventoryMovements:
+    (
+      request:
+        ListInventoryMovementsRequest,
+    ): Promise<ListInventoryMovementsResponse> =>
+      ipcRenderer.invoke(
+        INVENTORY_IPC_CHANNELS
+          .listMovements,
+        request,
+      ),
+
+  listInventoryBalances:
+    (
+      request:
+        ListInventoryBalancesRequest,
+    ): Promise<ListInventoryBalancesResponse> =>
+      ipcRenderer.invoke(
+        INVENTORY_IPC_CHANNELS
+          .listBalances,
         request,
       ),
 };

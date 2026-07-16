@@ -830,6 +830,15 @@ button {
   margin-top: 18px;
 }
 
+.checkbox-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  color: #8d99aa;
+  font-size: 12px;
+}
+
 .alert-card {
   margin-top: 16px;
   padding: 12px 14px;
