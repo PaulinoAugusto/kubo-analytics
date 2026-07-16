@@ -2,6 +2,22 @@ import {
   contextBridge,
   ipcRenderer,
 } from 'electron';
+import {
+  BLING_IPC_CHANNELS,
+  type BlingElectronAPI,
+} from './shared/blingApi';
+import type {
+  EnqueueBlingSyncRequest,
+  EnqueueBlingSyncResponse,
+  GetBlingConfigRequest,
+  GetBlingConfigResponse,
+  GetBlingDiagnosticRequest,
+  GetBlingDiagnosticResponse,
+  RunBlingQueueRequest,
+  RunBlingQueueResponse,
+  SaveBlingConfigRequest,
+  SaveBlingConfigResponse,
+} from './shared/bling';
 
 import {
   COSTS_IPC_CHANNELS,
@@ -157,7 +173,8 @@ CostsElectronAPI &
 ProductsElectronAPI &
 InventoryElectronAPI &
 ReplenishmentElectronAPI &
-PurchasingElectronAPI = {
+PurchasingElectronAPI &
+BlingElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -562,6 +579,61 @@ PurchasingElectronAPI = {
       ipcRenderer.invoke(
         PURCHASING_IPC_CHANNELS
           .receivePurchaseOrder,
+        request,
+      ),
+
+  getBlingConfig:
+    (
+      request:
+        GetBlingConfigRequest,
+    ): Promise<GetBlingConfigResponse> =>
+      ipcRenderer.invoke(
+        BLING_IPC_CHANNELS
+          .getConfig,
+        request,
+      ),
+
+  saveBlingConfig:
+    (
+      request:
+        SaveBlingConfigRequest,
+    ): Promise<SaveBlingConfigResponse> =>
+      ipcRenderer.invoke(
+        BLING_IPC_CHANNELS
+          .saveConfig,
+        request,
+      ),
+
+  enqueueBlingSync:
+    (
+      request:
+        EnqueueBlingSyncRequest,
+    ): Promise<EnqueueBlingSyncResponse> =>
+      ipcRenderer.invoke(
+        BLING_IPC_CHANNELS
+          .enqueueSync,
+        request,
+      ),
+
+  runBlingQueue:
+    (
+      request:
+        RunBlingQueueRequest,
+    ): Promise<RunBlingQueueResponse> =>
+      ipcRenderer.invoke(
+        BLING_IPC_CHANNELS
+          .runQueue,
+        request,
+      ),
+
+  getBlingDiagnostic:
+    (
+      request:
+        GetBlingDiagnosticRequest,
+    ): Promise<GetBlingDiagnosticResponse> =>
+      ipcRenderer.invoke(
+        BLING_IPC_CHANNELS
+          .getDiagnostic,
         request,
       ),
 };

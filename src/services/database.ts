@@ -16,6 +16,9 @@ import {
   ensureCostsSchema,
 } from './costsSchema';
 import {
+  ensureBlingSchema,
+} from './blingSchema';
+import {
   ensureInventorySchema,
 } from './inventorySchema';
 import {
@@ -79,6 +82,8 @@ const EXPECTED_DATABASE_TABLES = [
   'purchase_orders',
   'purchase_order_items',
   'purchase_order_audit_logs',
+  'bling_integration_config',
+  'bling_sync_queue',
 ] as const;
 
 function createDatabaseSchema(
@@ -479,6 +484,10 @@ DatabaseState {
     );
 
     ensurePurchasingSchema(
+      connection,
+    );
+
+    ensureBlingSchema(
       connection,
     );
 

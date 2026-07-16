@@ -8,6 +8,9 @@ import {
   registerTransactionBreakdownIpcHandler,
 } from './services/transactionBreakdownIpc';
 import {
+  registerBlingIpcHandlers,
+} from './services/blingIpc';
+import {
   registerProfitabilityIpcHandler,
 } from './services/profitabilityIpc';
 import {
@@ -1369,6 +1372,7 @@ registerProductsIpcHandlers();
 registerInventoryIpcHandlers();
 registerReplenishmentIpcHandlers();
 registerPurchasingIpcHandlers();
+registerBlingIpcHandlers();
 
 void app
   .whenReady()

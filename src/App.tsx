@@ -3,6 +3,7 @@ import {
   useState,
 } from 'react';
 import CostsPanel from './components/CostsPanel';
+import BlingIntegrationPanel from './components/BlingIntegrationPanel';
 import DatabaseHealthPanel from './components/DatabaseHealthPanel';
 import InventoryPanel from './components/InventoryPanel';
 import OverviewDashboardPanel from './components/OverviewDashboardPanel';
@@ -1053,7 +1054,10 @@ function App() {
 
         {activeSection ===
           'settings' && (
-          <DatabaseHealthPanel />
+          <div className="dashboard-content">
+            <DatabaseHealthPanel />
+            <BlingIntegrationPanel />
+          </div>
         )}
 
         {activeSection !==

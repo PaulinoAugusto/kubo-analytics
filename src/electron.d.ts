@@ -1,6 +1,9 @@
 import type {
   CostsElectronAPI,
 } from './shared/costsApi';
+import type {
+  BlingElectronAPI,
+} from './shared/blingApi';
 
 import type {
   DatabaseElectronAPI,
@@ -46,7 +49,8 @@ declare global {
       ProductsElectronAPI &
       InventoryElectronAPI &
       ReplenishmentElectronAPI &
-      PurchasingElectronAPI;
+      PurchasingElectronAPI &
+      BlingElectronAPI;
   }
 }
 
