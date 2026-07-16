@@ -165,4 +165,25 @@ describe('detectImportReport', () => {
     expect(result.reportType).toBe('unknown');
     expect(result.confidence).toBe(0);
   });
+
+  it('identifica relatorio experimental de pedidos TikTok Shop por aliases', () => {
+    const result = detectImportReport({
+      fileName:
+        'tiktok-shop-orders.xlsx',
+      sheetName:
+        'Orders',
+      headers: [
+        'Order ID',
+        'Seller SKU',
+        'Product Name',
+        'Quantity',
+        'Order Status',
+        'Created Time',
+      ],
+    });
+
+    expect(result.marketplace).toBe('tiktok_shop');
+    expect(result.reportType).toBe('tiktok_shop_orders');
+    expect(result.confidence).toBeGreaterThanOrEqual(0.9);
+  });
 });

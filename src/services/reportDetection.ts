@@ -20,6 +20,51 @@ interface ReportDefinition {
 
 const REPORT_DEFINITIONS: ReportDefinition[] = [
   {
+    marketplace:
+      'tiktok_shop',
+    reportType:
+      'tiktok_shop_orders',
+    label:
+      'TikTok Shop - Pedidos (experimental)',
+    fileNameTokens: [
+      'tiktok',
+      'tik tok',
+      'tiktok shop',
+      'tik tok shop',
+      'orders',
+      'pedidos',
+    ],
+    requiredHeaderGroups: [
+      [
+        'order id',
+        'id do pedido',
+      ],
+      [
+        'sku',
+        'seller sku',
+        'sku do vendedor',
+      ],
+      [
+        'product name',
+        'nome do produto',
+      ],
+      [
+        'quantity',
+        'quantidade',
+      ],
+      [
+        'order status',
+        'status do pedido',
+        'status',
+      ],
+      [
+        'created time',
+        'created at',
+        'data do pedido',
+      ],
+    ],
+  },
+  {
     marketplace: 'shopee',
     reportType:
       'shopee_balance_transactions',

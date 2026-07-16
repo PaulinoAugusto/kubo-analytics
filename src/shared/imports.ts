@@ -21,6 +21,7 @@ export type MarketplaceId =
 export type ImportReportType =
   | 'shopee_balance_transactions'
   | 'shopee_orders'
+  | 'tiktok_shop_orders'
   | 'unknown';
 
 export type TransactionDirection =
@@ -252,6 +253,76 @@ export interface ShopeeOrdersParseResult {
   summary:
     ShopeeOrdersParseSummary;
 
+  errors:
+    string[];
+}
+
+export interface TiktokShopOrderLine {
+  sourceRowNumber:
+    number;
+  orderId:
+    string;
+  itemId:
+    string | null;
+  shopName:
+    string | null;
+  status:
+    string;
+  createdAt:
+    string | null;
+  paidAt:
+    string | null;
+  cancelledAt:
+    string | null;
+  sku:
+    string | null;
+  productName:
+    string;
+  variationName:
+    string | null;
+  quantity:
+    number;
+  currency:
+    string | null;
+  itemPrice:
+    number | null;
+  discount:
+    number | null;
+  fees:
+    number | null;
+  shipping:
+    number | null;
+  refund:
+    number | null;
+  raw:
+    Record<string, string>;
+}
+
+export interface TiktokShopOrdersParseResult {
+  orderLines:
+    TiktokShopOrderLine[];
+  summary: {
+    totalRows:
+      number;
+    parsedRows:
+      number;
+    invalidRows:
+      number;
+    uniqueOrders:
+      number;
+    quantitySold:
+      number;
+    grossSales:
+      number;
+    discounts:
+      number;
+    fees:
+      number;
+    refunds:
+      number;
+    experimental:
+      true;
+  };
   errors:
     string[];
 }
