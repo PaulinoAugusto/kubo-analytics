@@ -9,6 +9,7 @@ import OverviewDashboardPanel from './components/OverviewDashboardPanel';
 import OperationHistoryPanel from './components/OperationHistoryPanel';
 import ProfitabilityPanel from './components/ProfitabilityPanel';
 import ProductMasterPanel from './components/ProductMasterPanel';
+import ReplenishmentPanel from './components/ReplenishmentPanel';
 import SavedImportsPanel from './components/SavedImportsPanel';
 import TransactionBreakdownPanel from './components/TransactionBreakdownPanel';
 
@@ -1042,7 +1043,10 @@ function App() {
 
         {activeSection ===
           'inventory' && (
-          <InventoryPanel />
+          <div className="dashboard-content">
+            <InventoryPanel />
+            <ReplenishmentPanel />
+          </div>
         )}
 
         {activeSection ===

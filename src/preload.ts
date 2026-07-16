@@ -68,6 +68,14 @@ import {
   PROFITABILITY_IPC_CHANNELS,
   type ProfitabilityElectronAPI,
 } from './shared/profitabilityApi';
+import {
+  REPLENISHMENT_IPC_CHANNELS,
+  type ReplenishmentElectronAPI,
+} from './shared/replenishmentApi';
+import type {
+  GetReplenishmentPlanRequest,
+  GetReplenishmentPlanResponse,
+} from './shared/replenishment';
 
 import type {
   OperationLogComparisonRequest,
@@ -131,7 +139,8 @@ ProfitabilityElectronAPI &
 OperationLogsElectronAPI &
 CostsElectronAPI &
 ProductsElectronAPI &
-InventoryElectronAPI = {
+InventoryElectronAPI &
+ReplenishmentElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -470,6 +479,17 @@ InventoryElectronAPI = {
       ipcRenderer.invoke(
         INVENTORY_IPC_CHANNELS
           .listBalances,
+        request,
+      ),
+
+  getReplenishmentPlan:
+    (
+      request:
+        GetReplenishmentPlanRequest,
+    ): Promise<GetReplenishmentPlanResponse> =>
+      ipcRenderer.invoke(
+        REPLENISHMENT_IPC_CHANNELS
+          .getPlan,
         request,
       ),
 };

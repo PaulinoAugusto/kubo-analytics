@@ -322,7 +322,7 @@ function InventoryPanel() {
   }
 
   return (
-    <div className="dashboard-content">
+    <>
       {(error || success) && (
         <div className="alert-card">
           {error ?? success}
@@ -560,7 +560,7 @@ function InventoryPanel() {
           </table>
         </div>
       </section>
-    </div>
+    </>
   );
 }
 
