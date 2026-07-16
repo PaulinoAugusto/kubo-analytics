@@ -92,6 +92,14 @@ import {
   type ReplenishmentElectronAPI,
 } from './shared/replenishmentApi';
 import {
+  REPORTS_IPC_CHANNELS,
+  type ReportsElectronAPI,
+} from './shared/reportsApi';
+import type {
+  ExportManagementReportRequest,
+  ExportManagementReportResponse,
+} from './shared/reports';
+import {
   PURCHASING_IPC_CHANNELS,
   type PurchasingElectronAPI,
 } from './shared/purchasingApi';
@@ -177,7 +185,8 @@ ProductsElectronAPI &
 InventoryElectronAPI &
 ReplenishmentElectronAPI &
 PurchasingElectronAPI &
-BlingElectronAPI = {
+BlingElectronAPI &
+ReportsElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -652,6 +661,17 @@ BlingElectronAPI = {
       ipcRenderer.invoke(
         BLING_IPC_CHANNELS
           .getDiagnostic,
+        request,
+      ),
+
+  exportManagementReport:
+    (
+      request:
+        ExportManagementReportRequest,
+    ): Promise<ExportManagementReportResponse> =>
+      ipcRenderer.invoke(
+        REPORTS_IPC_CHANNELS
+          .exportManagementReport,
         request,
       ),
 };

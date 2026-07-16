@@ -28,6 +28,9 @@ import type {
 import type {
   PurchasingElectronAPI,
 } from './shared/purchasingApi';
+import type {
+  ReportsElectronAPI,
+} from './shared/reportsApi';
 
 import type {
   OperationLogsElectronAPI,
@@ -50,7 +53,8 @@ declare global {
       InventoryElectronAPI &
       ReplenishmentElectronAPI &
       PurchasingElectronAPI &
-      BlingElectronAPI;
+      BlingElectronAPI &
+      ReportsElectronAPI;
   }
 }
 

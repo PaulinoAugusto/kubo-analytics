@@ -26,6 +26,9 @@ import {
   registerPurchasingIpcHandlers,
 } from './services/purchasingIpc';
 import {
+  registerReportsIpcHandlers,
+} from './services/reportsIpc';
+import {
   createOperationLog,
   finishOperationLog,
 } from './services/operationLogs';
@@ -1373,6 +1376,7 @@ registerInventoryIpcHandlers();
 registerReplenishmentIpcHandlers();
 registerPurchasingIpcHandlers();
 registerBlingIpcHandlers();
+registerReportsIpcHandlers();
 
 void app
   .whenReady()
