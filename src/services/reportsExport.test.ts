@@ -240,5 +240,96 @@ describe(
         expect(response.filePath).toBeNull();
       },
     );
+
+    it(
+      'nao expoe caminho completo escolhido pelo dialogo ao renderer',
+      async () => {
+        const database =
+          createTemporaryDatabase();
+        const savedPath =
+          path.join(
+            temporaryDirectory ?? tmpdir(),
+            'relatorio-seguro.csv',
+          );
+        let writtenContent =
+          '';
+
+        const response =
+          await exportManagementReportInDatabase(
+            database,
+            {
+              projectId:
+                1,
+              reportType:
+                'costs',
+              format:
+                'csv',
+            },
+            {
+              showSaveDialog:
+                async () => ({
+                  canceled:
+                    false,
+                  filePath:
+                    savedPath,
+                }),
+              writeTextFile:
+                (_filePath, content) => {
+                  writtenContent =
+                    content;
+                },
+            },
+          );
+
+        expect(response.error).toBeUndefined();
+        expect(response.filePath).toBeNull();
+        expect(response.fileName).toBe('relatorio-seguro.csv');
+        expect(writtenContent).toContain('SKU-1');
+      },
+    );
+
+    it(
+      'bloqueia filtros de data invalidos antes de abrir dialogo',
+      async () => {
+        const database =
+          createTemporaryDatabase();
+        let dialogOpened =
+          false;
+
+        const response =
+          await exportManagementReportInDatabase(
+            database,
+            {
+              projectId:
+                1,
+              reportType:
+                'costs',
+              format:
+                'csv',
+              filters: {
+                periodStart:
+                  '../2026-01-01',
+              },
+            },
+            {
+              showSaveDialog:
+                async () => {
+                  dialogOpened =
+                    true;
+
+                  return {
+                    canceled:
+                      true,
+                  };
+                },
+              writeTextFile:
+                () => undefined,
+            },
+          );
+
+        expect(response.error).toContain('Data inicial invalida');
+        expect(dialogOpened).toBe(false);
+      },
+    );
   },
 );

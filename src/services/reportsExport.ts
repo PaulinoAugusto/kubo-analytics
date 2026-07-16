@@ -149,6 +149,39 @@ function validateRequest(
       'Formato de exportacao invalido.',
     );
   }
+
+  const periodStart =
+    request.filters?.periodStart;
+  const periodEnd =
+    request.filters?.periodEnd;
+
+  if (
+    periodStart &&
+    !/^\d{4}-\d{2}-\d{2}$/.test(periodStart)
+  ) {
+    throw new Error(
+      'Data inicial invalida.',
+    );
+  }
+
+  if (
+    periodEnd &&
+    !/^\d{4}-\d{2}-\d{2}$/.test(periodEnd)
+  ) {
+    throw new Error(
+      'Data final invalida.',
+    );
+  }
+
+  if (
+    periodStart &&
+    periodEnd &&
+    periodStart > periodEnd
+  ) {
+    throw new Error(
+      'Data inicial nao pode ser posterior a data final.',
+    );
+  }
 }
 
 function queryRows(
@@ -856,7 +889,7 @@ export async function exportManagementReportInDatabase(
       canceled:
         false,
       filePath:
-        saveResponse.filePath,
+        null,
       rowCount:
         definition.rows.length,
       fileName:
