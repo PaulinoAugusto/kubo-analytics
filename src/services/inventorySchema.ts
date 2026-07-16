@@ -77,6 +77,8 @@ export function ensureInventorySchema(
 
     CREATE INDEX IF NOT EXISTS idx_inventory_movements_product
       ON inventory_movements (project_id, product_id, occurred_at);
+    CREATE INDEX IF NOT EXISTS idx_inventory_movements_project_occurred
+      ON inventory_movements (project_id, occurred_at DESC, id DESC);
     CREATE INDEX IF NOT EXISTS idx_inventory_movements_location
       ON inventory_movements (project_id, location_id, occurred_at);
     CREATE INDEX IF NOT EXISTS idx_inventory_movements_type
