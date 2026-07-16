@@ -22,6 +22,9 @@ import {
   ensureOperationLogsSchema,
   markInterruptedOperationLogsInDatabase,
 } from './operationLogs';
+import {
+  ensureProductsSchema,
+} from './productsSchema';
 
 interface DatabaseState {
   connection: DatabaseSync;
@@ -61,6 +64,9 @@ const EXPECTED_DATABASE_TABLES = [
   'product_costs',
   'operating_expenses',
   'operation_logs',
+  'products',
+  'product_external_mappings',
+  'product_audit_logs',
 ] as const;
 
 function createDatabaseSchema(
@@ -449,6 +455,10 @@ DatabaseState {
     );
 
     ensureOperationLogsSchema(
+      connection,
+    );
+
+    ensureProductsSchema(
       connection,
     );
 

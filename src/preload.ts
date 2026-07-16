@@ -70,6 +70,25 @@ import {
   OPERATION_LOGS_IPC_CHANNELS,
   type OperationLogsElectronAPI,
 } from './shared/operationLogsApi';
+import {
+  PRODUCTS_IPC_CHANNELS,
+  type ProductsElectronAPI,
+} from './shared/productsApi';
+import type {
+  ChangeProductStatusRequest,
+  CreateProductRequest,
+  ListProductLinkIssuesRequest,
+  ListProductLinkIssuesResponse,
+  ListProductMappingsRequest,
+  ListProductMappingsResponse,
+  ListProductsRequest,
+  ListProductsResponse,
+  ProductDetailsResponse,
+  ProductMappingMutationResponse,
+  ProductMutationResponse,
+  UpdateProductRequest,
+  UpsertProductMappingRequest,
+} from './shared/products';
 
 import type {
   AnalyzeImportFilesResult,
@@ -96,7 +115,8 @@ DatabaseElectronAPI &
 TransactionBreakdownElectronAPI &
 ProfitabilityElectronAPI &
 OperationLogsElectronAPI &
-CostsElectronAPI = {
+CostsElectronAPI &
+ProductsElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -303,6 +323,94 @@ CostsElectronAPI = {
       ipcRenderer.invoke(
         COSTS_IPC_CHANNELS
           .deleteOperatingExpense,
+        request,
+      ),
+
+  listProducts:
+    (
+      request:
+        ListProductsRequest,
+    ): Promise<ListProductsResponse> =>
+      ipcRenderer.invoke(
+        PRODUCTS_IPC_CHANNELS
+          .listProducts,
+        request,
+      ),
+
+  getProductDetails:
+    (
+      request:
+        { projectId: number; id: number },
+    ): Promise<ProductDetailsResponse> =>
+      ipcRenderer.invoke(
+        PRODUCTS_IPC_CHANNELS
+          .getProductDetails,
+        request,
+      ),
+
+  createProduct:
+    (
+      request:
+        CreateProductRequest,
+    ): Promise<ProductMutationResponse> =>
+      ipcRenderer.invoke(
+        PRODUCTS_IPC_CHANNELS
+          .createProduct,
+        request,
+      ),
+
+  updateProduct:
+    (
+      request:
+        UpdateProductRequest,
+    ): Promise<ProductMutationResponse> =>
+      ipcRenderer.invoke(
+        PRODUCTS_IPC_CHANNELS
+          .updateProduct,
+        request,
+      ),
+
+  changeProductStatus:
+    (
+      request:
+        ChangeProductStatusRequest,
+    ): Promise<ProductMutationResponse> =>
+      ipcRenderer.invoke(
+        PRODUCTS_IPC_CHANNELS
+          .changeProductStatus,
+        request,
+      ),
+
+  upsertProductMapping:
+    (
+      request:
+        UpsertProductMappingRequest,
+    ): Promise<ProductMappingMutationResponse> =>
+      ipcRenderer.invoke(
+        PRODUCTS_IPC_CHANNELS
+          .upsertProductMapping,
+        request,
+      ),
+
+  listProductMappings:
+    (
+      request:
+        ListProductMappingsRequest,
+    ): Promise<ListProductMappingsResponse> =>
+      ipcRenderer.invoke(
+        PRODUCTS_IPC_CHANNELS
+          .listProductMappings,
+        request,
+      ),
+
+  listProductLinkIssues:
+    (
+      request:
+        ListProductLinkIssuesRequest,
+    ): Promise<ListProductLinkIssuesResponse> =>
+      ipcRenderer.invoke(
+        PRODUCTS_IPC_CHANNELS
+          .listProductLinkIssues,
         request,
       ),
 };

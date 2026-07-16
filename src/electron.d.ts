@@ -13,6 +13,9 @@ import type {
 import type {
   ProfitabilityElectronAPI,
 } from './shared/profitabilityApi';
+import type {
+  ProductsElectronAPI,
+} from './shared/productsApi';
 
 import type {
   OperationLogsElectronAPI,
@@ -30,7 +33,8 @@ declare global {
       TransactionBreakdownElectronAPI &
       ProfitabilityElectronAPI &
       OperationLogsElectronAPI &
-      CostsElectronAPI;
+      CostsElectronAPI &
+      ProductsElectronAPI;
   }
 }
 

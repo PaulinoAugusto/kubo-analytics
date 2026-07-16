@@ -7,6 +7,7 @@ import DatabaseHealthPanel from './components/DatabaseHealthPanel';
 import OverviewDashboardPanel from './components/OverviewDashboardPanel';
 import OperationHistoryPanel from './components/OperationHistoryPanel';
 import ProfitabilityPanel from './components/ProfitabilityPanel';
+import ProductMasterPanel from './components/ProductMasterPanel';
 import SavedImportsPanel from './components/SavedImportsPanel';
 import TransactionBreakdownPanel from './components/TransactionBreakdownPanel';
 
@@ -1034,6 +1035,11 @@ function App() {
         )}
 
         {activeSection ===
+          'products' && (
+          <ProductMasterPanel />
+        )}
+
+        {activeSection ===
           'settings' && (
           <DatabaseHealthPanel />
         )}
@@ -1044,6 +1050,8 @@ function App() {
             'imports' &&
           activeSection !==
             'profitability' &&
+          activeSection !==
+            'products' &&
           activeSection !==
             'settings' && (
             <SectionPlaceholder
