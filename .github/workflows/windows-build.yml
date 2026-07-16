@@ -1,0 +1,70 @@
+name: Windows Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Package and make
+    runs-on: windows-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Package
+        run: npm run package
+
+      - name: Validate package output
+        shell: pwsh
+        run: |
+          $required = @(
+            'out/kubo-analytics-win32-x64/kubo-analytics.exe',
+            'out/kubo-analytics-win32-x64/resources/app.asar'
+          )
+          foreach ($path in $required) {
+            if (-not (Test-Path $path)) {
+              throw "Missing package artifact: $path"
+            }
+          }
+
+      - name: Make
+        run: npm run make
+
+      - name: Validate maker output
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem -Path out -Recurse -Filter '*.exe' |
+            Where-Object { $_.Name -like '*Setup*' } |
+            Select-Object -First 1
+          $nupkg = Get-ChildItem -Path out -Recurse -Filter '*full.nupkg' |
+            Select-Object -First 1
+          $releases = Get-ChildItem -Path out -Recurse -Filter 'RELEASES' |
+            Select-Object -First 1
+          if (-not $setup) { throw 'Missing Setup.exe artifact' }
+          if (-not $nupkg) { throw 'Missing full.nupkg artifact' }
+          if (-not $releases) { throw 'Missing RELEASES artifact' }
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kubo-analytics-windows
+          path: |
+            out/**
+          if-no-files-found: error
