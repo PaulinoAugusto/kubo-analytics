@@ -839,6 +839,10 @@ button {
   font-size: 12px;
 }
 
+.purchase-form-section {
+  padding: 0;
+}
+
 .alert-card {
   margin-top: 16px;
   padding: 12px 14px;

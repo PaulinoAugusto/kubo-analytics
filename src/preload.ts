@@ -72,6 +72,22 @@ import {
   REPLENISHMENT_IPC_CHANNELS,
   type ReplenishmentElectronAPI,
 } from './shared/replenishmentApi';
+import {
+  PURCHASING_IPC_CHANNELS,
+  type PurchasingElectronAPI,
+} from './shared/purchasingApi';
+import type {
+  CreatePurchaseOrderRequest,
+  CreateSupplierRequest,
+  ListPurchaseOrdersRequest,
+  ListPurchaseOrdersResponse,
+  ListSuppliersRequest,
+  ListSuppliersResponse,
+  PurchaseOrderMutationResponse,
+  ReceivePurchaseOrderRequest,
+  ReceivePurchaseOrderResponse,
+  SupplierMutationResponse,
+} from './shared/purchasing';
 import type {
   GetReplenishmentPlanRequest,
   GetReplenishmentPlanResponse,
@@ -140,7 +156,8 @@ OperationLogsElectronAPI &
 CostsElectronAPI &
 ProductsElectronAPI &
 InventoryElectronAPI &
-ReplenishmentElectronAPI = {
+ReplenishmentElectronAPI &
+PurchasingElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -490,6 +507,61 @@ ReplenishmentElectronAPI = {
       ipcRenderer.invoke(
         REPLENISHMENT_IPC_CHANNELS
           .getPlan,
+        request,
+      ),
+
+  createSupplier:
+    (
+      request:
+        CreateSupplierRequest,
+    ): Promise<SupplierMutationResponse> =>
+      ipcRenderer.invoke(
+        PURCHASING_IPC_CHANNELS
+          .createSupplier,
+        request,
+      ),
+
+  listSuppliers:
+    (
+      request:
+        ListSuppliersRequest,
+    ): Promise<ListSuppliersResponse> =>
+      ipcRenderer.invoke(
+        PURCHASING_IPC_CHANNELS
+          .listSuppliers,
+        request,
+      ),
+
+  createPurchaseOrder:
+    (
+      request:
+        CreatePurchaseOrderRequest,
+    ): Promise<PurchaseOrderMutationResponse> =>
+      ipcRenderer.invoke(
+        PURCHASING_IPC_CHANNELS
+          .createPurchaseOrder,
+        request,
+      ),
+
+  listPurchaseOrders:
+    (
+      request:
+        ListPurchaseOrdersRequest,
+    ): Promise<ListPurchaseOrdersResponse> =>
+      ipcRenderer.invoke(
+        PURCHASING_IPC_CHANNELS
+          .listPurchaseOrders,
+        request,
+      ),
+
+  receivePurchaseOrder:
+    (
+      request:
+        ReceivePurchaseOrderRequest,
+    ): Promise<ReceivePurchaseOrderResponse> =>
+      ipcRenderer.invoke(
+        PURCHASING_IPC_CHANNELS
+          .receivePurchaseOrder,
         request,
       ),
 };

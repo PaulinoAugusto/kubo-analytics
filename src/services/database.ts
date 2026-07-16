@@ -28,6 +28,9 @@ import {
 import {
   ensureProductsSchema,
 } from './productsSchema';
+import {
+  ensurePurchasingSchema,
+} from './purchasingSchema';
 
 interface DatabaseState {
   connection: DatabaseSync;
@@ -72,6 +75,10 @@ const EXPECTED_DATABASE_TABLES = [
   'product_audit_logs',
   'inventory_locations',
   'inventory_movements',
+  'suppliers',
+  'purchase_orders',
+  'purchase_order_items',
+  'purchase_order_audit_logs',
 ] as const;
 
 function createDatabaseSchema(
@@ -468,6 +475,10 @@ DatabaseState {
     );
 
     ensureInventorySchema(
+      connection,
+    );
+
+    ensurePurchasingSchema(
       connection,
     );
 
