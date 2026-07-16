@@ -37,6 +37,9 @@ import {
 import {
   ensurePurchasingSchema,
 } from './purchasingSchema';
+import {
+  ensureSettingsSchema,
+} from './settingsSchema';
 
 interface DatabaseState {
   connection: DatabaseSync;
@@ -89,6 +92,8 @@ const EXPECTED_DATABASE_TABLES = [
   'bling_sync_queue',
   'dashboard_alert_reviews',
   'dashboard_alert_review_history',
+  'operational_settings',
+  'operational_settings_audit_logs',
 ] as const;
 
 function createDatabaseSchema(
@@ -497,6 +502,10 @@ DatabaseState {
     );
 
     ensureDashboardSchema(
+      connection,
+    );
+
+    ensureSettingsSchema(
       connection,
     );
 

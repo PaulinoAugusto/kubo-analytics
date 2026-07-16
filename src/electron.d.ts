@@ -31,6 +31,9 @@ import type {
 import type {
   ReportsElectronAPI,
 } from './shared/reportsApi';
+import type {
+  SettingsElectronAPI,
+} from './shared/settingsApi';
 
 import type {
   OperationLogsElectronAPI,
@@ -54,7 +57,8 @@ declare global {
       ReplenishmentElectronAPI &
       PurchasingElectronAPI &
       BlingElectronAPI &
-      ReportsElectronAPI;
+      ReportsElectronAPI &
+      SettingsElectronAPI;
   }
 }
 

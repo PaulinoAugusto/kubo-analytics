@@ -95,10 +95,22 @@ import {
   REPORTS_IPC_CHANNELS,
   type ReportsElectronAPI,
 } from './shared/reportsApi';
+import {
+  SETTINGS_IPC_CHANNELS,
+  type SettingsElectronAPI,
+} from './shared/settingsApi';
 import type {
   ExportManagementReportRequest,
   ExportManagementReportResponse,
 } from './shared/reports';
+import type {
+  GetOperationalSettingsRequest,
+  GetOperationalSettingsResponse,
+  RestoreOperationalSettingsRequest,
+  RestoreOperationalSettingsResponse,
+  SaveOperationalSettingsRequest,
+  SaveOperationalSettingsResponse,
+} from './shared/settings';
 import {
   PURCHASING_IPC_CHANNELS,
   type PurchasingElectronAPI,
@@ -186,7 +198,8 @@ InventoryElectronAPI &
 ReplenishmentElectronAPI &
 PurchasingElectronAPI &
 BlingElectronAPI &
-ReportsElectronAPI = {
+ReportsElectronAPI &
+SettingsElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -672,6 +685,39 @@ ReportsElectronAPI = {
       ipcRenderer.invoke(
         REPORTS_IPC_CHANNELS
           .exportManagementReport,
+        request,
+      ),
+
+  getOperationalSettings:
+    (
+      request:
+        GetOperationalSettingsRequest,
+    ): Promise<GetOperationalSettingsResponse> =>
+      ipcRenderer.invoke(
+        SETTINGS_IPC_CHANNELS
+          .getOperationalSettings,
+        request,
+      ),
+
+  saveOperationalSettings:
+    (
+      request:
+        SaveOperationalSettingsRequest,
+    ): Promise<SaveOperationalSettingsResponse> =>
+      ipcRenderer.invoke(
+        SETTINGS_IPC_CHANNELS
+          .saveOperationalSettings,
+        request,
+      ),
+
+  restoreOperationalSettings:
+    (
+      request:
+        RestoreOperationalSettingsRequest,
+    ): Promise<RestoreOperationalSettingsResponse> =>
+      ipcRenderer.invoke(
+        SETTINGS_IPC_CHANNELS
+          .restoreOperationalSettings,
         request,
       ),
 };

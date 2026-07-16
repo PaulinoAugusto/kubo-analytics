@@ -7,6 +7,7 @@ import BlingIntegrationPanel from './components/BlingIntegrationPanel';
 import DatabaseHealthPanel from './components/DatabaseHealthPanel';
 import InventoryPanel from './components/InventoryPanel';
 import ManagementReportsPanel from './components/ManagementReportsPanel';
+import OperationalSettingsPanel from './components/OperationalSettingsPanel';
 import OverviewDashboardPanel from './components/OverviewDashboardPanel';
 import OperationHistoryPanel from './components/OperationHistoryPanel';
 import ProfitabilityPanel from './components/ProfitabilityPanel';
@@ -1057,6 +1058,7 @@ function App() {
           'settings' && (
           <div className="dashboard-content">
             <DatabaseHealthPanel />
+            <OperationalSettingsPanel />
             <ManagementReportsPanel />
             <BlingIntegrationPanel />
           </div>
