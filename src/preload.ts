@@ -72,6 +72,9 @@ import type {
 } from './shared/databaseImports';
 
 import type {
+  MarkDashboardAlertReviewedRequest,
+  MarkDashboardAlertReviewedResponse,
+  OverviewDashboardRequest,
   OverviewDashboardResponse,
 } from './shared/dashboard';
 
@@ -239,10 +242,25 @@ BlingElectronAPI = {
       ),
 
   getOverviewDashboard:
-    (): Promise<OverviewDashboardResponse> =>
+    (
+      request?:
+        OverviewDashboardRequest,
+    ): Promise<OverviewDashboardResponse> =>
       ipcRenderer.invoke(
         DATABASE_IPC_CHANNELS
           .getOverviewDashboard,
+        request,
+      ),
+
+  markDashboardAlertReviewed:
+    (
+      request:
+        MarkDashboardAlertReviewedRequest,
+    ): Promise<MarkDashboardAlertReviewedResponse> =>
+      ipcRenderer.invoke(
+        DATABASE_IPC_CHANNELS
+          .markDashboardAlertReviewed,
+        request,
       ),
 
   getShopeeTransactionBreakdown:

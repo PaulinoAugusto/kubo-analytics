@@ -3,6 +3,9 @@ import {
 } from 'electron';
 
 import type {
+  MarkDashboardAlertReviewedRequest,
+  MarkDashboardAlertReviewedResponse,
+  OverviewDashboardRequest,
   OverviewDashboardResponse,
 } from '../shared/dashboard';
 
@@ -20,6 +23,7 @@ import {
 
 import {
   getOverviewDashboard,
+  markDashboardAlertReviewed,
 } from './dashboardQueries';
 
 import {
@@ -81,8 +85,28 @@ export function registerDatabaseImportIpcHandler() {
     DATABASE_IPC_CHANNELS
       .getOverviewDashboard,
 
-    (): OverviewDashboardResponse =>
-      getOverviewDashboard(),
+    (
+      _event,
+      request?:
+        OverviewDashboardRequest,
+    ): OverviewDashboardResponse =>
+      getOverviewDashboard(
+        request,
+      ),
+  );
+
+  ipcMain.handle(
+    DATABASE_IPC_CHANNELS
+      .markDashboardAlertReviewed,
+
+    (
+      _event,
+      request:
+        MarkDashboardAlertReviewedRequest,
+    ): MarkDashboardAlertReviewedResponse =>
+      markDashboardAlertReviewed(
+        request,
+      ),
   );
 
   isHandlerRegistered =

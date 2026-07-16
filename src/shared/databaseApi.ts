@@ -11,6 +11,9 @@ import type {
 } from './databaseImports';
 
 import type {
+  MarkDashboardAlertReviewedRequest,
+  MarkDashboardAlertReviewedResponse,
+  OverviewDashboardRequest,
   OverviewDashboardResponse,
 } from './dashboard';
 
@@ -29,6 +32,9 @@ export const DATABASE_IPC_CHANNELS = {
 
   getOverviewDashboard:
     'database:get-overview-dashboard',
+
+  markDashboardAlertReviewed:
+    'database:mark-dashboard-alert-reviewed',
 } as const;
 
 export interface DatabaseElectronAPI {
@@ -49,5 +55,12 @@ export interface DatabaseElectronAPI {
   ) => Promise<GetSavedShopeeBalanceImportsResponse>;
 
   getOverviewDashboard: (
+    request?:
+      OverviewDashboardRequest,
   ) => Promise<OverviewDashboardResponse>;
+
+  markDashboardAlertReviewed: (
+    request:
+      MarkDashboardAlertReviewedRequest,
+  ) => Promise<MarkDashboardAlertReviewedResponse>;
 }
