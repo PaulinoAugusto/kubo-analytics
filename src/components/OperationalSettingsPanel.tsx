@@ -27,6 +27,10 @@ function OperationalSettingsPanel() {
     isSaving,
     setIsSaving,
   ] = useState(false);
+  const [
+    isRestoring,
+    setIsRestoring,
+  ] = useState(false);
 
   async function loadSettings() {
     const response =
@@ -129,18 +133,32 @@ function OperationalSettingsPanel() {
   }
 
   async function restoreDefaults() {
-    const response =
-      await window.kuboAPI
-        .restoreOperationalSettings({
-          projectId:
-            PROJECT_ID,
-        });
+    if (
+      !window.confirm(
+        'Restaurar as configuracoes operacionais padrao?',
+      )
+    ) {
+      return;
+    }
 
-    setSettings(response.settings);
-    setMessage(
-      response.error ??
-      'Padroes restaurados. Reinicio recomendado.',
-    );
+    setIsRestoring(true);
+
+    try {
+      const response =
+        await window.kuboAPI
+          .restoreOperationalSettings({
+            projectId:
+              PROJECT_ID,
+          });
+
+      setSettings(response.settings);
+      setMessage(
+        response.error ??
+        'Padroes restaurados. Reinicio recomendado.',
+      );
+    } finally {
+      setIsRestoring(false);
+    }
   }
 
   if (!settings) {
@@ -170,7 +188,11 @@ function OperationalSettingsPanel() {
       </div>
 
       {message && (
-        <div className="alert-card">
+        <div
+          aria-live="polite"
+          className="alert-card"
+          role="status"
+        >
           {message}
         </div>
       )}
@@ -181,6 +203,7 @@ function OperationalSettingsPanel() {
             Margem baixa
             <input
               type="number"
+              disabled={isSaving || isRestoring}
               step="0.01"
               min="-1"
               max="1"
@@ -198,6 +221,7 @@ function OperationalSettingsPanel() {
             Cobertura baixa
             <input
               type="number"
+              disabled={isSaving || isRestoring}
               min="0"
               value={settings.lowCoverageDays}
               onChange={(event) =>
@@ -213,6 +237,7 @@ function OperationalSettingsPanel() {
             Cobertura excessiva
             <input
               type="number"
+              disabled={isSaving || isRestoring}
               min="1"
               value={settings.excessiveCoverageDays}
               onChange={(event) =>
@@ -228,6 +253,7 @@ function OperationalSettingsPanel() {
             Media de vendas
             <input
               type="number"
+              disabled={isSaving || isRestoring}
               min="1"
               value={settings.salesAveragePeriodDays}
               onChange={(event) =>
@@ -243,6 +269,7 @@ function OperationalSettingsPanel() {
             Backups mantidos
             <input
               type="number"
+              disabled={isSaving || isRestoring}
               min="1"
               value={settings.backupRetentionCount}
               onChange={(event) =>
@@ -257,6 +284,7 @@ function OperationalSettingsPanel() {
           <label>
             Marketplace padrao
             <select
+              disabled={isSaving || isRestoring}
               value={settings.defaultMarketplace}
               onChange={(event) =>
                 updateSetting(
@@ -280,6 +308,7 @@ function OperationalSettingsPanel() {
           <label>
             Canal de atualizacao
             <select
+              disabled={isSaving || isRestoring}
               value={settings.updateChannel}
               onChange={(event) =>
                 updateSetting(
@@ -300,6 +329,7 @@ function OperationalSettingsPanel() {
           <label>
             Nivel de logs
             <select
+              disabled={isSaving || isRestoring}
               value={settings.logLevel}
               onChange={(event) =>
                 updateSetting(
@@ -326,6 +356,7 @@ function OperationalSettingsPanel() {
           <label className="checkbox-line">
             <input
               type="checkbox"
+              disabled={isSaving || isRestoring}
               checked={settings.allowNegativeStock}
               onChange={(event) =>
                 updateSetting(
@@ -340,6 +371,7 @@ function OperationalSettingsPanel() {
           <label className="checkbox-line">
             <input
               type="checkbox"
+              disabled={isSaving || isRestoring}
               checked={settings.autoUpdateEnabled}
               onChange={(event) =>
                 updateSetting(
@@ -354,6 +386,7 @@ function OperationalSettingsPanel() {
           <label className="checkbox-line">
             <input
               type="checkbox"
+              disabled={isSaving || isRestoring}
               checked={settings.localDiagnosticsEnabled}
               onChange={(event) =>
                 updateSetting(
@@ -370,7 +403,7 @@ function OperationalSettingsPanel() {
           <button
             className="primary-button"
             type="submit"
-            disabled={isSaving}
+            disabled={isSaving || isRestoring}
           >
             {isSaving
               ? 'Salvando...'
@@ -379,12 +412,15 @@ function OperationalSettingsPanel() {
 
           <button
             className="secondary-button"
+            disabled={isSaving || isRestoring}
             type="button"
             onClick={() => {
               void restoreDefaults();
             }}
           >
-            Restaurar padroes
+            {isRestoring
+              ? 'Restaurando...'
+              : 'Restaurar padroes'}
           </button>
         </div>
       </form>

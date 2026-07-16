@@ -146,6 +146,10 @@ function ProductMasterPanel() {
     setIsSaving,
   ] = useState(false);
   const [
+    updatingProductId,
+    setUpdatingProductId,
+  ] = useState<number | null>(null);
+  const [
     error,
     setError,
   ] = useState<string | null>(null);
@@ -296,36 +300,53 @@ function ProductMasterPanel() {
     product:
       ProductMasterItem,
   ) {
-    setError(null);
-    setSuccess(null);
-
-    const response =
-      await window.kuboAPI.changeProductStatus({
-        projectId:
-          PROJECT_ID,
-        id:
-          product.id,
-        status:
-          product.status === 'active'
-            ? 'inactive'
-            : 'active',
-      });
+    const nextStatus =
+      product.status === 'active'
+        ? 'inactive'
+        : 'active';
 
     if (
-      response.error ||
-      !response.product
+      nextStatus === 'inactive' &&
+      !window.confirm(
+        `Inativar o produto ${product.internalSku}?`,
+      )
     ) {
-      setError(
-        response.error ??
-        'Status nao alterado.',
-      );
       return;
     }
 
-    setSuccess(
-      'Status atualizado.',
-    );
-    await loadProducts();
+    setUpdatingProductId(product.id);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const response =
+        await window.kuboAPI.changeProductStatus({
+          projectId:
+            PROJECT_ID,
+          id:
+            product.id,
+          status:
+            nextStatus,
+        });
+
+      if (
+        response.error ||
+        !response.product
+      ) {
+        setError(
+          response.error ??
+          'Status nao alterado.',
+        );
+        return;
+      }
+
+      setSuccess(
+        'Status atualizado.',
+      );
+      await loadProducts();
+    } finally {
+      setUpdatingProductId(null);
+    }
   }
 
   return (
@@ -363,7 +384,11 @@ function ProductMasterPanel() {
       </section>
 
       {(error || success) && (
-        <div className="alert-card">
+        <div
+          aria-live="polite"
+          className="alert-card"
+          role={error ? 'alert' : 'status'}
+        >
           {error ?? success}
         </div>
       )}
@@ -465,14 +490,23 @@ function ProductMasterPanel() {
                       <td>
                         <button
                           className="text-button"
+                          disabled={updatingProductId === product.id}
                           type="button"
                           onClick={() =>
                             void toggleStatus(product)
                           }
                         >
                           {product.status === 'active'
-                            ? 'Inativar'
-                            : 'Ativar'}
+                            ? (
+                              updatingProductId === product.id
+                                ? 'Inativando...'
+                                : 'Inativar'
+                            )
+                            : (
+                              updatingProductId === product.id
+                                ? 'Ativando...'
+                                : 'Ativar'
+                            )}
                         </button>
                       </td>
                     </tr>

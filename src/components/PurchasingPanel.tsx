@@ -71,6 +71,18 @@ function PurchasingPanel() {
     setUnitCost,
   ] = useState('1');
   const [
+    isLoading,
+    setIsLoading,
+  ] = useState(false);
+  const [
+    isSavingSupplier,
+    setIsSavingSupplier,
+  ] = useState(false);
+  const [
+    isSavingOrder,
+    setIsSavingOrder,
+  ] = useState(false);
+  const [
     error,
     setError,
   ] = useState<string | null>(null);
@@ -80,55 +92,69 @@ function PurchasingPanel() {
   ] = useState<string | null>(null);
 
   async function loadData() {
-    const [
-      supplierResponse,
-      orderResponse,
-      productResponse,
-    ] = await Promise.all([
-      window.kuboAPI.listSuppliers({
-        projectId:
-          PROJECT_ID,
-      }),
-      window.kuboAPI.listPurchaseOrders({
-        projectId:
-          PROJECT_ID,
-      }),
-      window.kuboAPI.listProducts({
-        projectId:
-          PROJECT_ID,
-        status:
-          'active',
-        page:
-          1,
-        pageSize:
-          100,
-      }),
-    ]);
+    setIsLoading(true);
 
-    setSuppliers(supplierResponse.suppliers);
-    setOrders(orderResponse.purchaseOrders);
-    setProducts(productResponse.products);
+    try {
+      const [
+        supplierResponse,
+        orderResponse,
+        productResponse,
+      ] = await Promise.all([
+        window.kuboAPI.listSuppliers({
+          projectId:
+            PROJECT_ID,
+        }),
+        window.kuboAPI.listPurchaseOrders({
+          projectId:
+            PROJECT_ID,
+        }),
+        window.kuboAPI.listProducts({
+          projectId:
+            PROJECT_ID,
+          status:
+            'active',
+          page:
+            1,
+          pageSize:
+            100,
+        }),
+      ]);
 
-    if (
-      selectedSupplierId === null &&
-      supplierResponse.suppliers.length > 0
-    ) {
-      setSelectedSupplierId(supplierResponse.suppliers[0].id);
+      setSuppliers(supplierResponse.suppliers);
+      setOrders(orderResponse.purchaseOrders);
+      setProducts(productResponse.products);
+
+      if (
+        selectedSupplierId === null &&
+        supplierResponse.suppliers.length > 0
+      ) {
+        setSelectedSupplierId(supplierResponse.suppliers[0].id);
+      }
+
+      if (
+        selectedProductId === null &&
+        productResponse.products.length > 0
+      ) {
+        setSelectedProductId(productResponse.products[0].id);
+      }
+
+      setError(
+        supplierResponse.error ??
+        orderResponse.error ??
+        productResponse.error ??
+        null,
+      );
+    } catch (loadError) {
+      console.error(
+        'Erro ao carregar compras:',
+        loadError,
+      );
+      setError(
+        'Nao foi possivel carregar fornecedores e pedidos.',
+      );
+    } finally {
+      setIsLoading(false);
     }
-
-    if (
-      selectedProductId === null &&
-      productResponse.products.length > 0
-    ) {
-      setSelectedProductId(productResponse.products[0].id);
-    }
-
-    setError(
-      supplierResponse.error ??
-      orderResponse.error ??
-      productResponse.error ??
-      null,
-    );
   }
 
   useEffect(
@@ -143,39 +169,44 @@ function PurchasingPanel() {
       FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
+    setIsSavingSupplier(true);
     setError(null);
     setSuccess(null);
 
-    const response =
-      await window.kuboAPI.createSupplier({
-        projectId:
-          PROJECT_ID,
-        name:
-          supplierName,
-        country:
-          'BR',
-        currency:
-          supplierCurrency,
-        averageLeadTimeDays:
-          0,
-        minimumOrderQuantity:
-          0,
-      });
+    try {
+      const response =
+        await window.kuboAPI.createSupplier({
+          projectId:
+            PROJECT_ID,
+          name:
+            supplierName,
+          country:
+            'BR',
+          currency:
+            supplierCurrency,
+          averageLeadTimeDays:
+            0,
+          minimumOrderQuantity:
+            0,
+        });
 
-    if (
-      response.error ||
-      !response.supplier
-    ) {
-      setError(
-        response.error ??
-        'Fornecedor nao cadastrado.',
-      );
-      return;
+      if (
+        response.error ||
+        !response.supplier
+      ) {
+        setError(
+          response.error ??
+          'Fornecedor nao cadastrado.',
+        );
+        return;
+      }
+
+      setSupplierName('');
+      setSuccess('Fornecedor cadastrado.');
+      await loadData();
+    } finally {
+      setIsSavingSupplier(false);
     }
-
-    setSupplierName('');
-    setSuccess('Fornecedor cadastrado.');
-    await loadData();
   }
 
   async function saveOrder(
@@ -196,55 +227,71 @@ function PurchasingPanel() {
       return;
     }
 
+    if (
+      Number(quantity) <= 0 ||
+      Number(unitCost) < 0
+    ) {
+      setError(
+        'Informe quantidade maior que zero e custo unitario nao negativo.',
+      );
+      return;
+    }
+
     const supplier =
       suppliers.find(
         (candidate) =>
           candidate.id === selectedSupplierId,
       );
 
-    const response =
-      await window.kuboAPI.createPurchaseOrder({
-        projectId:
-          PROJECT_ID,
-        internalNumber:
-          `PO-${Date.now()}`,
-        supplierId:
-          selectedSupplierId,
-        currency:
-          supplier?.currency ?? 'BRL',
-        exchangeRate:
-          1,
-        orderDate:
-          new Date().toISOString().slice(0, 10),
-        status:
-          'draft',
-        allocationMethod:
-          'manual_por_item',
-        items: [
-          {
-            productId:
-              selectedProductId,
-            quantity:
-              Number(quantity),
-            unitCost:
-              Number(unitCost),
-          },
-        ],
-      });
+    setIsSavingOrder(true);
 
-    if (
-      response.error ||
-      !response.purchaseOrder
-    ) {
-      setError(
-        response.error ??
-        'Pedido nao cadastrado.',
-      );
-      return;
+    try {
+      const response =
+        await window.kuboAPI.createPurchaseOrder({
+          projectId:
+            PROJECT_ID,
+          internalNumber:
+            `PO-${Date.now()}`,
+          supplierId:
+            selectedSupplierId,
+          currency:
+            supplier?.currency ?? 'BRL',
+          exchangeRate:
+            1,
+          orderDate:
+            new Date().toISOString().slice(0, 10),
+          status:
+            'draft',
+          allocationMethod:
+            'manual_por_item',
+          items: [
+            {
+              productId:
+                selectedProductId,
+              quantity:
+                Number(quantity),
+              unitCost:
+                Number(unitCost),
+            },
+          ],
+        });
+
+      if (
+        response.error ||
+        !response.purchaseOrder
+      ) {
+        setError(
+          response.error ??
+          'Pedido nao cadastrado.',
+        );
+        return;
+      }
+
+      setSuccess('Pedido de compra cadastrado.');
+      await loadData();
+    } finally {
+      setIsSavingOrder(false);
     }
-
-    setSuccess('Pedido de compra cadastrado.');
-    await loadData();
   }
 
   return (
@@ -264,7 +311,11 @@ function PurchasingPanel() {
       </div>
 
       {(error || success) && (
-        <div className="alert-card">
+        <div
+          aria-live="polite"
+          className="alert-card"
+          role={error ? 'alert' : 'status'}
+        >
           {error ?? success}
         </div>
       )}
@@ -288,6 +339,7 @@ function PurchasingPanel() {
             <label>
               Nome
               <input
+                disabled={isSavingSupplier}
                 required
                 value={supplierName}
                 onChange={(event) =>
@@ -298,6 +350,7 @@ function PurchasingPanel() {
             <label>
               Moeda
               <select
+                disabled={isSavingSupplier}
                 value={supplierCurrency}
                 onChange={(event) =>
                   setSupplierCurrency(event.target.value)
@@ -311,9 +364,12 @@ function PurchasingPanel() {
           <div className="panel-actions">
             <button
               className="secondary-button"
+              disabled={isSavingSupplier}
               type="submit"
             >
-              Cadastrar fornecedor
+              {isSavingSupplier
+                ? 'Salvando...'
+                : 'Cadastrar fornecedor'}
             </button>
           </div>
         </form>
@@ -336,6 +392,7 @@ function PurchasingPanel() {
             <label>
               Fornecedor
               <select
+                disabled={suppliers.length === 0 || isSavingOrder}
                 value={selectedSupplierId ?? ''}
                 onChange={(event) =>
                   setSelectedSupplierId(Number(event.target.value))
@@ -356,6 +413,7 @@ function PurchasingPanel() {
             <label>
               Produto
               <select
+                disabled={products.length === 0 || isSavingOrder}
                 value={selectedProductId ?? ''}
                 onChange={(event) =>
                   setSelectedProductId(Number(event.target.value))
@@ -376,6 +434,7 @@ function PurchasingPanel() {
             <label>
               Quantidade
               <input
+                disabled={isSavingOrder}
                 min="0.0001"
                 step="0.0001"
                 type="number"
@@ -388,6 +447,7 @@ function PurchasingPanel() {
             <label>
               Custo unitario
               <input
+                disabled={isSavingOrder}
                 min="0"
                 step="0.01"
                 type="number"
@@ -401,9 +461,16 @@ function PurchasingPanel() {
           <div className="panel-actions">
             <button
               className="primary-button"
+              disabled={
+                isSavingOrder ||
+                suppliers.length === 0 ||
+                products.length === 0
+              }
               type="submit"
             >
-              Criar pedido
+              {isSavingOrder
+                ? 'Criando...'
+                : 'Criar pedido'}
             </button>
           </div>
         </form>
@@ -444,7 +511,9 @@ function PurchasingPanel() {
             {orders.length === 0 && (
               <tr>
                 <td colSpan={5}>
-                  Nenhum pedido de compra cadastrado.
+                  {isLoading
+                    ? 'Carregando pedidos de compra.'
+                    : 'Nenhum pedido de compra cadastrado.'}
                 </td>
               </tr>
             )}

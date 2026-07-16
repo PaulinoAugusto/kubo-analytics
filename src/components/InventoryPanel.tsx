@@ -139,6 +139,14 @@ function InventoryPanel() {
     setIsLoading,
   ] = useState(false);
   const [
+    isSavingLocation,
+    setIsSavingLocation,
+  ] = useState(false);
+  const [
+    isSavingMovement,
+    setIsSavingMovement,
+  ] = useState(false);
+  const [
     error,
     setError,
   ] = useState<string | null>(null);
@@ -233,32 +241,37 @@ function InventoryPanel() {
       FormEvent<HTMLFormElement>,
   ) {
     event.preventDefault();
+    setIsSavingLocation(true);
     setError(null);
     setSuccess(null);
 
-    const response =
-      await window.kuboAPI.createInventoryLocation({
-        projectId:
-          PROJECT_ID,
-        name:
-          locationName,
-      });
+    try {
+      const response =
+        await window.kuboAPI.createInventoryLocation({
+          projectId:
+            PROJECT_ID,
+          name:
+            locationName,
+        });
 
-    if (
-      response.error ||
-      !response.location
-    ) {
-      setError(
-        response.error ??
-        'Local nao cadastrado.',
+      if (
+        response.error ||
+        !response.location
+      ) {
+        setError(
+          response.error ??
+          'Local nao cadastrado.',
+        );
+        return;
+      }
+
+      setLocationId(response.location.id);
+      setSuccess(
+        'Local de estoque cadastrado.',
       );
-      return;
+    } finally {
+      setIsSavingLocation(false);
     }
-
-    setLocationId(response.location.id);
-    setSuccess(
-      'Local de estoque cadastrado.',
-    );
   }
 
   async function createMovement(
@@ -282,49 +295,68 @@ function InventoryPanel() {
     const parsedQuantity =
       Number(quantity.replace(',', '.'));
 
-    const response =
-      await window.kuboAPI.createInventoryMovement({
-        projectId:
-          PROJECT_ID,
-        productId,
-        locationId,
-        movementType,
-        quantity:
-          parsedQuantity,
-        occurredAt:
-          new Date().toISOString(),
-        note:
-          note || null,
-        technicalOrigin:
-          'manual',
-        auditOperation:
-          'manual_inventory_adjustment',
-        allowNegativeStock,
-      });
-
     if (
-      response.error ||
-      !response.movement
+      allowNegativeStock &&
+      !window.confirm(
+        'Registrar esta movimentacao permitindo estoque negativo?',
+      )
     ) {
-      setError(
-        response.error ??
-        'Movimentacao nao registrada.',
-      );
       return;
     }
 
-    setSuccess(
-      response.warning ??
-      'Movimentacao registrada.',
-    );
-    setNote('');
-    await loadInventory();
+    setIsSavingMovement(true);
+
+    try {
+      const response =
+        await window.kuboAPI.createInventoryMovement({
+          projectId:
+            PROJECT_ID,
+          productId,
+          locationId,
+          movementType,
+          quantity:
+            parsedQuantity,
+          occurredAt:
+            new Date().toISOString(),
+          note:
+            note || null,
+          technicalOrigin:
+            'manual',
+          auditOperation:
+            'manual_inventory_adjustment',
+          allowNegativeStock,
+        });
+
+      if (
+        response.error ||
+        !response.movement
+      ) {
+        setError(
+          response.error ??
+          'Movimentacao nao registrada.',
+        );
+        return;
+      }
+
+      setSuccess(
+        response.warning ??
+        'Movimentacao registrada.',
+      );
+      setNote('');
+      await loadInventory();
+    } finally {
+      setIsSavingMovement(false);
+    }
   }
 
   return (
     <>
       {(error || success) && (
-        <div className="alert-card">
+        <div
+          aria-live="polite"
+          className="alert-card"
+          role={error ? 'alert' : 'status'}
+        >
           {error ?? success}
         </div>
       )}
@@ -346,7 +378,10 @@ function InventoryPanel() {
           </div>
 
           <div className="table-scroll">
-            <table className="data-table">
+            <table
+              aria-label="Saldos de estoque"
+              className="data-table"
+            >
               <thead>
                 <tr>
                   <th>SKU</th>
@@ -403,6 +438,7 @@ function InventoryPanel() {
             <label>
               Local
               <input
+                disabled={isSavingLocation}
                 value={locationName}
                 onChange={(event) =>
                   setLocationName(event.target.value)
@@ -411,9 +447,12 @@ function InventoryPanel() {
             </label>
             <button
               className="secondary-button"
+              disabled={isSavingLocation}
               type="submit"
             >
-              Usar local
+              {isSavingLocation
+                ? 'Salvando...'
+                : 'Usar local'}
             </button>
           </form>
 
@@ -422,6 +461,7 @@ function InventoryPanel() {
               <label>
                 Produto
                 <select
+                  disabled={products.length === 0}
                   value={productId ?? ''}
                   onChange={(event) =>
                     setProductId(Number(event.target.value))
@@ -466,6 +506,7 @@ function InventoryPanel() {
               <label>
                 Quantidade
                 <input
+                  disabled={isSavingMovement}
                   min="0.0001"
                   step="0.0001"
                   type="number"
@@ -479,6 +520,7 @@ function InventoryPanel() {
               <label>
                 Observacao
                 <input
+                  disabled={isSavingMovement}
                   value={note}
                   onChange={(event) =>
                     setNote(event.target.value)
@@ -490,6 +532,7 @@ function InventoryPanel() {
             <label className="checkbox-line">
               <input
                 checked={allowNegativeStock}
+                disabled={isSavingMovement}
                 type="checkbox"
                 onChange={(event) =>
                   setAllowNegativeStock(event.target.checked)
@@ -501,9 +544,16 @@ function InventoryPanel() {
             <div className="panel-actions">
               <button
                 className="primary-button"
+                disabled={
+                  isSavingMovement ||
+                  productId === null ||
+                  locationId === null
+                }
                 type="submit"
               >
-                Registrar movimento
+                {isSavingMovement
+                  ? 'Registrando...'
+                  : 'Registrar movimento'}
               </button>
             </div>
           </form>
@@ -523,7 +573,10 @@ function InventoryPanel() {
         </div>
 
         <div className="table-scroll">
-          <table className="data-table">
+          <table
+            aria-label="Ultimas movimentacoes auditadas"
+            className="data-table"
+          >
             <thead>
               <tr>
                 <th>Data</th>
