@@ -4,6 +4,9 @@ import type {
 import type {
   BlingElectronAPI,
 } from './shared/blingApi';
+import type {
+  AutoUpdateElectronAPI,
+} from './shared/autoUpdateApi';
 
 import type {
   DatabaseElectronAPI,
@@ -58,7 +61,8 @@ declare global {
       PurchasingElectronAPI &
       BlingElectronAPI &
       ReportsElectronAPI &
-      SettingsElectronAPI;
+      SettingsElectronAPI &
+      AutoUpdateElectronAPI;
   }
 }
 

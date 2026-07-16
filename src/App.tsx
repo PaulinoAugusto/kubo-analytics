@@ -3,6 +3,7 @@ import {
   useState,
 } from 'react';
 import CostsPanel from './components/CostsPanel';
+import AutoUpdatePanel from './components/AutoUpdatePanel';
 import BlingIntegrationPanel from './components/BlingIntegrationPanel';
 import DatabaseHealthPanel from './components/DatabaseHealthPanel';
 import InventoryPanel from './components/InventoryPanel';
@@ -1060,6 +1061,7 @@ function App() {
             <DatabaseHealthPanel />
             <OperationalSettingsPanel />
             <ManagementReportsPanel />
+            <AutoUpdatePanel />
             <BlingIntegrationPanel />
           </div>
         )}

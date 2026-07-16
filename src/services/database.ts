@@ -16,6 +16,9 @@ import {
   ensureCostsSchema,
 } from './costsSchema';
 import {
+  ensureAutoUpdateSchema,
+} from './autoUpdateSchema';
+import {
   ensureDashboardSchema,
 } from './dashboardSchema';
 import {
@@ -94,6 +97,7 @@ const EXPECTED_DATABASE_TABLES = [
   'dashboard_alert_review_history',
   'operational_settings',
   'operational_settings_audit_logs',
+  'auto_update_history',
 ] as const;
 
 function createDatabaseSchema(
@@ -506,6 +510,10 @@ DatabaseState {
     );
 
     ensureSettingsSchema(
+      connection,
+    );
+
+    ensureAutoUpdateSchema(
       connection,
     );
 

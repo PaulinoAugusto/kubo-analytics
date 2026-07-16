@@ -6,6 +6,16 @@ import {
   BLING_IPC_CHANNELS,
   type BlingElectronAPI,
 } from './shared/blingApi';
+import {
+  AUTO_UPDATE_IPC_CHANNELS,
+  type AutoUpdateElectronAPI,
+} from './shared/autoUpdateApi';
+import type {
+  CheckForUpdateRequest,
+  CheckForUpdateResponse,
+  GetAutoUpdateStatusRequest,
+  GetAutoUpdateStatusResponse,
+} from './shared/autoUpdate';
 import type {
   EnqueueBlingSyncRequest,
   EnqueueBlingSyncResponse,
@@ -199,7 +209,8 @@ ReplenishmentElectronAPI &
 PurchasingElectronAPI &
 BlingElectronAPI &
 ReportsElectronAPI &
-SettingsElectronAPI = {
+SettingsElectronAPI &
+AutoUpdateElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -718,6 +729,28 @@ SettingsElectronAPI = {
       ipcRenderer.invoke(
         SETTINGS_IPC_CHANNELS
           .restoreOperationalSettings,
+        request,
+      ),
+
+  getAutoUpdateStatus:
+    (
+      request:
+        GetAutoUpdateStatusRequest,
+    ): Promise<GetAutoUpdateStatusResponse> =>
+      ipcRenderer.invoke(
+        AUTO_UPDATE_IPC_CHANNELS
+          .getStatus,
+        request,
+      ),
+
+  checkForUpdate:
+    (
+      request:
+        CheckForUpdateRequest,
+    ): Promise<CheckForUpdateResponse> =>
+      ipcRenderer.invoke(
+        AUTO_UPDATE_IPC_CHANNELS
+          .checkForUpdate,
         request,
       ),
 };

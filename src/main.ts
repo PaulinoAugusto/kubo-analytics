@@ -32,6 +32,9 @@ import {
   registerSettingsIpcHandlers,
 } from './services/settingsIpc';
 import {
+  registerAutoUpdateIpcHandlers,
+} from './services/autoUpdateIpc';
+import {
   createOperationLog,
   finishOperationLog,
 } from './services/operationLogs';
@@ -1381,6 +1384,7 @@ registerPurchasingIpcHandlers();
 registerBlingIpcHandlers();
 registerReportsIpcHandlers();
 registerSettingsIpcHandlers();
+registerAutoUpdateIpcHandlers();
 
 void app
   .whenReady()
