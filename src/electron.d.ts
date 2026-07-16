@@ -2,6 +2,9 @@ import type {
   CostsElectronAPI,
 } from './shared/costsApi';
 import type {
+  AboutElectronAPI,
+} from './shared/aboutApi';
+import type {
   BlingElectronAPI,
 } from './shared/blingApi';
 import type {
@@ -62,7 +65,8 @@ declare global {
       BlingElectronAPI &
       ReportsElectronAPI &
       SettingsElectronAPI &
-      AutoUpdateElectronAPI;
+      AutoUpdateElectronAPI &
+      AboutElectronAPI;
   }
 }
 

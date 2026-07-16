@@ -10,6 +10,8 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    executableName: 'kubo-analytics',
+    appCopyright: 'Copyright (c) 2026 PaulinoAugusto',
   },
   rebuildConfig: {},
   makers: [

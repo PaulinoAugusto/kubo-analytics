@@ -2,6 +2,7 @@ import {
   useCallback,
   useState,
 } from 'react';
+import AboutPanel from './components/AboutPanel';
 import CostsPanel from './components/CostsPanel';
 import AutoUpdatePanel from './components/AutoUpdatePanel';
 import BlingIntegrationPanel from './components/BlingIntegrationPanel';
@@ -1063,6 +1064,7 @@ function App() {
             <ManagementReportsPanel />
             <AutoUpdatePanel />
             <BlingIntegrationPanel />
+            <AboutPanel />
           </div>
         )}
 

@@ -35,6 +35,9 @@ import {
   registerAutoUpdateIpcHandlers,
 } from './services/autoUpdateIpc';
 import {
+  registerAboutIpcHandlers,
+} from './services/aboutIpc';
+import {
   createOperationLog,
   finishOperationLog,
 } from './services/operationLogs';
@@ -1355,6 +1358,35 @@ function createWindow() {
     },
   );
 
+  mainWindow.webContents.setWindowOpenHandler(
+    () => ({
+      action:
+        'deny',
+    }),
+  );
+
+  mainWindow.webContents.on(
+    'will-navigate',
+    (
+      event,
+      navigationUrl,
+    ) => {
+      if (
+        navigationUrl.startsWith('file://') ||
+        (
+          MAIN_WINDOW_VITE_DEV_SERVER_URL &&
+          navigationUrl.startsWith(
+            MAIN_WINDOW_VITE_DEV_SERVER_URL,
+          )
+        )
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+    },
+  );
+
   if (
     MAIN_WINDOW_VITE_DEV_SERVER_URL
   ) {
@@ -1385,6 +1417,7 @@ registerBlingIpcHandlers();
 registerReportsIpcHandlers();
 registerSettingsIpcHandlers();
 registerAutoUpdateIpcHandlers();
+registerAboutIpcHandlers();
 
 void app
   .whenReady()

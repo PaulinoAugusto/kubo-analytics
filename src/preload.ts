@@ -3,6 +3,13 @@ import {
   ipcRenderer,
 } from 'electron';
 import {
+  ABOUT_IPC_CHANNELS,
+  type AboutElectronAPI,
+} from './shared/aboutApi';
+import type {
+  GetAboutInfoResponse,
+} from './shared/about';
+import {
   BLING_IPC_CHANNELS,
   type BlingElectronAPI,
 } from './shared/blingApi';
@@ -210,7 +217,8 @@ PurchasingElectronAPI &
 BlingElectronAPI &
 ReportsElectronAPI &
 SettingsElectronAPI &
-AutoUpdateElectronAPI = {
+AutoUpdateElectronAPI &
+AboutElectronAPI = {
   selectImportFiles:
     (): Promise<SelectImportFilesResult> =>
       ipcRenderer.invoke(
@@ -752,6 +760,13 @@ AutoUpdateElectronAPI = {
         AUTO_UPDATE_IPC_CHANNELS
           .checkForUpdate,
         request,
+      ),
+
+  getAboutInfo:
+    (): Promise<GetAboutInfoResponse> =>
+      ipcRenderer.invoke(
+        ABOUT_IPC_CHANNELS
+          .getAboutInfo,
       ),
 };
 
