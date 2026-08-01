@@ -197,5 +197,56 @@ describe('parseShopeeBalanceWorksheet', () => {
     expect(result.summary.invalidRows).toBe(1);
     expect(result.summary.parsedRows).toBe(0);
     expect(result.errors[0]).toContain('Linha 2');
+    expect(
+      result.problems?.some(
+        (problem) =>
+          problem.code === 'ROW_REJECTED' &&
+          problem.level === 'error',
+      ),
+    ).toBe(true);
+  });
+
+  it('detalha data, valor e cabecalho desconhecido sem quebrar parsing parcial', () => {
+    const worksheet = createWorksheet([
+      [
+        'Data',
+        'Descricao',
+        'Valor',
+        'Coluna Extra',
+      ],
+      [
+        '31/13/2026',
+        'Venda parcial',
+        'abc',
+        'ignorado',
+      ],
+    ]);
+
+    const result =
+      parseShopeeBalanceWorksheet(
+        worksheet,
+      );
+
+    expect(result.summary.parsedRows).toBe(1);
+    expect(result.problemSummary).toMatchObject({
+      validRows:
+        1,
+      rejectedRows:
+        0,
+      partialImport:
+        false,
+    });
+    expect(
+      result.problems?.map(
+        (problem) =>
+          problem.code,
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        'UNKNOWN_HEADER',
+        'INVALID_DATE',
+        'INVALID_MONEY',
+      ]),
+    );
   });
 });

@@ -11,6 +11,7 @@ import SavedImportsPanel from './components/SavedImportsPanel';
 import TransactionBreakdownPanel from './components/TransactionBreakdownPanel';
 
 import type {
+  ImportProblem,
   ImportFileAnalysis,
   ImportReportType,
   ImportSheetSummary,
@@ -18,6 +19,10 @@ import type {
   ShopeeBalanceParseResult,
   ShopeeOrdersParseResult,
 } from './shared/imports';
+import {
+  createImportProblemsCsvFileName,
+  exportImportProblemsToCsv,
+} from './shared/importProblems';
 
 import type {
   SaveShopeeBalanceImportResponse,
@@ -1425,6 +1430,116 @@ function ImportsContent({
       },
     );
 
+  const [
+    problemLevelFilter,
+    setProblemLevelFilter,
+  ] = useState('');
+
+  const [
+    problemSearch,
+    setProblemSearch,
+  ] = useState('');
+
+  const importProblems:
+  ImportProblem[] =
+    processedReports.flatMap(
+      (report) =>
+        (report.result.problems ?? [])
+          .map(
+            (problem) => ({
+              ...problem,
+              fileName:
+                problem.fileName ??
+                report.fileName,
+              sheetName:
+                problem.sheetName ??
+                report.sheetName,
+              reportType:
+                report.reportType,
+            }),
+          ),
+    );
+
+  const filteredImportProblems =
+    importProblems.filter(
+      (problem) => {
+        if (
+          problemLevelFilter &&
+          problem.level !==
+            problemLevelFilter
+        ) {
+          return false;
+        }
+
+        const searchText =
+          problemSearch
+            .trim()
+            .toLowerCase();
+
+        if (!searchText) {
+          return true;
+        }
+
+        return [
+          problem.code,
+          problem.columnName,
+          problem.friendlyMessage,
+          problem.technicalMessage,
+          problem.suggestion,
+          problem.receivedValue,
+          String(problem.rowNumber ?? ''),
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(searchText);
+      },
+    );
+
+  function exportImportProblems() {
+    if (filteredImportProblems.length === 0) {
+      return;
+    }
+
+    const csv =
+      exportImportProblemsToCsv(
+        filteredImportProblems,
+      );
+
+    const blob =
+      new Blob(
+        [
+          csv,
+        ],
+        {
+          type:
+            'text/csv;charset=utf-8',
+        },
+      );
+
+    const url =
+      URL.createObjectURL(
+        blob,
+      );
+
+    const link =
+      document.createElement(
+        'a',
+      );
+
+    link.href =
+      url;
+    link.download =
+      createImportProblemsCsvFileName(
+        filteredImportProblems[0]
+          .reportType,
+      );
+    link.click();
+    URL.revokeObjectURL(
+      url,
+    );
+  }
+
   return (
     <div className="dashboard-content">
       <section className="metrics-grid">
@@ -2207,6 +2322,223 @@ function ImportsContent({
             </article>
           </section>
         </>
+      )}
+
+      {processedReports.length > 0 && (
+        <section className="panel">
+          <div className="panel-header">
+            <div>
+              <span className="panel-eyebrow">
+                Problemas de importacao
+              </span>
+
+              <h2>
+                Detalhes das linhas e colunas
+              </h2>
+            </div>
+
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={
+                filteredImportProblems.length ===
+                0
+              }
+              onClick={exportImportProblems}
+            >
+              Exportar CSV
+            </button>
+          </div>
+
+          <div className="metrics-grid">
+            <article className="metric-card">
+              <span>
+                Linhas validas
+              </span>
+              <strong className="metric-value">
+                {processedReports
+                  .reduce(
+                    (total, report) =>
+                      total +
+                      report.result.summary
+                        .parsedRows,
+                    0,
+                  )
+                  .toLocaleString('pt-BR')}
+              </strong>
+            </article>
+
+            <article className="metric-card">
+              <span>
+                Linhas rejeitadas
+              </span>
+              <strong className="metric-value">
+                {processedReports
+                  .reduce(
+                    (total, report) =>
+                      total +
+                      report.result.summary
+                        .invalidRows,
+                    0,
+                  )
+                  .toLocaleString('pt-BR')}
+              </strong>
+            </article>
+
+            <article className="metric-card">
+              <span>
+                Avisos
+              </span>
+              <strong className="metric-value">
+                {importProblems
+                  .filter(
+                    (problem) =>
+                      problem.level ===
+                      'warning',
+                  )
+                  .length.toLocaleString(
+                    'pt-BR',
+                  )}
+              </strong>
+            </article>
+
+            <article className="metric-card">
+              <span>
+                Erros
+              </span>
+              <strong className="metric-value">
+                {importProblems
+                  .filter(
+                    (problem) =>
+                      problem.level ===
+                      'error',
+                  )
+                  .length.toLocaleString(
+                    'pt-BR',
+                  )}
+              </strong>
+            </article>
+          </div>
+
+          <div className="controls-grid">
+            <label>
+              Nivel
+              <select
+                value={problemLevelFilter}
+                onChange={(event) =>
+                  setProblemLevelFilter(
+                    event.target.value,
+                  )
+                }
+              >
+                <option value="">
+                  Todos
+                </option>
+                <option value="warning">
+                  Avisos
+                </option>
+                <option value="error">
+                  Erros
+                </option>
+              </select>
+            </label>
+
+            <label>
+              Buscar
+              <input
+                type="search"
+                value={problemSearch}
+                onChange={(event) =>
+                  setProblemSearch(
+                    event.target.value,
+                  )
+                }
+                placeholder="Codigo, linha, coluna ou mensagem"
+              />
+            </label>
+          </div>
+
+          {importProblems.length === 0 ? (
+            <div className="empty-chart">
+              Nenhum problema detalhado registrado.
+            </div>
+          ) : filteredImportProblems.length === 0 ? (
+            <div className="empty-chart">
+              Nenhum problema encontrado para os filtros.
+            </div>
+          ) : (
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>
+                      Nivel
+                    </th>
+                    <th>
+                      Codigo
+                    </th>
+                    <th>
+                      Arquivo
+                    </th>
+                    <th>
+                      Linha
+                    </th>
+                    <th>
+                      Coluna
+                    </th>
+                    <th>
+                      Valor
+                    </th>
+                    <th>
+                      Mensagem
+                    </th>
+                    <th>
+                      Sugestao
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {filteredImportProblems.map(
+                    (problem, index) => (
+                      <tr
+                        key={`${problem.code}-${problem.rowNumber ?? 'x'}-${index}`}
+                      >
+                        <td>
+                          {problem.level ===
+                          'warning'
+                            ? 'Aviso'
+                            : 'Erro'}
+                        </td>
+                        <td>
+                          {problem.code}
+                        </td>
+                        <td>
+                          {problem.fileName ?? '-'}
+                        </td>
+                        <td>
+                          {problem.rowNumber ?? '-'}
+                        </td>
+                        <td>
+                          {problem.columnName ?? '-'}
+                        </td>
+                        <td>
+                          {problem.receivedValue ?? '-'}
+                        </td>
+                        <td>
+                          {problem.friendlyMessage}
+                        </td>
+                        <td>
+                          {problem.suggestion}
+                        </td>
+                      </tr>
+                    ),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
 
       {analyzedFiles.length >

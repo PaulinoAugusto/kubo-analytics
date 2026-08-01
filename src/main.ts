@@ -36,6 +36,11 @@ import {
   getDatabaseHealthReport,
   initializeDatabase,
 } from './services/database';
+import {
+  createDatabaseBackup,
+  listDatabaseBackups,
+  openDatabaseBackupsFolder,
+} from './services/databaseBackup';
 import { detectImportReport } from './services/reportDetection';
 import { parseShopeeBalanceWorksheet } from './services/shopeeBalanceParser';
 import { parseShopeeOrdersWorksheet } from './services/shopeeOrdersParser';
@@ -43,6 +48,9 @@ import { parseShopeeOrdersWorksheet } from './services/shopeeOrdersParser';
 import type {
   DatabaseHealthResponse,
 } from './shared/database';
+import type {
+  CreateDatabaseBackupRequest,
+} from './shared/databaseBackup';
 
 import {
   DATABASE_IPC_CHANNELS,
@@ -1276,6 +1284,30 @@ function registerIpcHandlers() {
     DATABASE_IPC_CHANNELS.getHealth,
     () =>
       getDatabaseHealth(),
+  );
+
+  ipcMain.handle(
+    DATABASE_IPC_CHANNELS.createBackup,
+    (
+      _event,
+      request?:
+        CreateDatabaseBackupRequest,
+    ) =>
+      createDatabaseBackup(
+        request?.retentionLimit,
+      ),
+  );
+
+  ipcMain.handle(
+    DATABASE_IPC_CHANNELS.listBackups,
+    () =>
+      listDatabaseBackups(),
+  );
+
+  ipcMain.handle(
+    DATABASE_IPC_CHANNELS.openBackupsFolder,
+    () =>
+      openDatabaseBackupsFolder(),
   );
 
   areImportIpcHandlersRegistered =

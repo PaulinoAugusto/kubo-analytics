@@ -1,10 +1,14 @@
 import * as XLSX from 'xlsx';
 
 import type {
+  ImportProblem,
   ShopeeOrderLine,
   ShopeeOrdersParseResult,
   ShopeeOrderStatus,
 } from '../shared/imports';
+import {
+  summarizeImportProblems,
+} from '../shared/importProblems';
 
 const MAXIMUM_HEADER_SEARCH_ROWS = 30;
 const MAXIMUM_REPORTED_ERRORS = 20;
@@ -1267,8 +1271,96 @@ function isEmptyRow(
     .every(
       (value) =>
         value.length ===
-        0,
+      0,
     );
+}
+
+function createProblem({
+  rowNumber,
+  columnName,
+  receivedValue,
+  code,
+  level,
+  technicalMessage,
+  friendlyMessage,
+  suggestion,
+}: {
+  rowNumber:
+    number | null;
+  columnName:
+    string | null;
+  receivedValue:
+    unknown;
+  code:
+    string;
+  level:
+    ImportProblem['level'];
+  technicalMessage:
+    string;
+  friendlyMessage:
+    string;
+  suggestion:
+    string;
+}): ImportProblem {
+  return {
+    reportType:
+      'shopee_orders',
+    fileName:
+      null,
+    sheetName:
+      null,
+    rowNumber,
+    columnName,
+    receivedValue:
+      receivedValue === null ||
+      receivedValue === undefined
+        ? null
+        : String(receivedValue).slice(0, 120),
+    code,
+    level,
+    technicalMessage,
+    friendlyMessage,
+    suggestion,
+    occurredAt:
+      new Date().toISOString(),
+    context: {},
+  };
+}
+
+function isKnownHeader(
+  header:
+    string,
+): boolean {
+  const normalizedHeader =
+    normalizeText(
+      header,
+    );
+
+  return Object
+    .values(
+      HEADER_ALIASES,
+    )
+    .some(
+      (aliases) =>
+        aliases
+          .map(
+            normalizeText,
+          )
+          .includes(
+            normalizedHeader,
+          ),
+    );
+}
+
+function hasText(
+  value:
+    unknown,
+): boolean {
+  return (
+    value !== null &&
+    value !== undefined &&
+    String(value).trim() !== ''
+  );
 }
 
 function roundCurrency(
@@ -1289,6 +1381,33 @@ function createEmptyResult(
   errors:
     string[],
 ): ShopeeOrdersParseResult {
+  const problems =
+    errors.map(
+      (error) =>
+        createProblem({
+          rowNumber:
+            null,
+          columnName:
+            null,
+          receivedValue:
+            null,
+          code:
+            error.includes('Cabe')
+              ? 'REQUIRED_COLUMN_MISSING'
+              : 'FILE_INCOMPATIBLE',
+          level:
+            'error',
+          technicalMessage:
+            error,
+          friendlyMessage:
+            error,
+          suggestion:
+            error.includes('Cabe')
+              ? 'Exporte novamente o relatorio de pedidos da Shopee sem remover colunas.'
+              : 'Exporte novamente o relatorio da Shopee em XLSX ou CSV.',
+        }),
+    );
+
   return {
     orderLines:
       [],
@@ -1329,6 +1448,15 @@ function createEmptyResult(
     },
 
     errors,
+    problems,
+    problemSummary:
+      summarizeImportProblems({
+        validRows:
+          0,
+        rejectedRows:
+          0,
+        problems,
+      }),
   };
 }
 
@@ -1450,6 +1578,9 @@ export function parseShopeeOrdersWorksheet(
   const errors:
   string[] = [];
 
+  const problems:
+  ImportProblem[] = [];
+
   const uniqueOrderIds =
     new Set<
       string
@@ -1471,6 +1602,31 @@ export function parseShopeeOrdersWorksheet(
   let quantitySold = 0;
   let quantityReturned = 0;
   let productSubtotal = 0;
+
+  headers.forEach(
+    (header) => {
+      if (
+        !isKnownHeader(header) &&
+        !/^Coluna \d+$/.test(header)
+      ) {
+        problems.push(
+          createProblem({
+            rowNumber: headerRowIndex + 1,
+            columnName: header,
+            receivedValue: header,
+            code: 'UNKNOWN_HEADER',
+            level: 'warning',
+            technicalMessage:
+              `Header not mapped: ${header}`,
+            friendlyMessage:
+              'A planilha possui um cabecalho nao reconhecido.',
+            suggestion:
+              'Confira se o arquivo exportado e um relatorio de pedidos da Shopee.',
+          }),
+        );
+      }
+    },
+  );
 
   for (
     let rowIndex =
@@ -1494,6 +1650,20 @@ export function parseShopeeOrdersWorksheet(
         raw,
       )
     ) {
+      problems.push(
+        createProblem({
+          rowNumber: rowIndex + 1,
+          columnName: null,
+          receivedValue: null,
+          code: 'EMPTY_ROW',
+          level: 'warning',
+          technicalMessage: 'Empty row ignored.',
+          friendlyMessage:
+            'Uma linha vazia foi ignorada.',
+          suggestion:
+            'Remova linhas vazias do relatorio se quiser reduzir avisos.',
+        }),
+      );
       continue;
     }
 
@@ -1576,6 +1746,22 @@ export function parseShopeeOrdersWorksheet(
           'pedido, produto, SKU ou quantidade inválidos.',
         );
       }
+
+      problems.push(
+        createProblem({
+          rowNumber: rowIndex + 1,
+          columnName: null,
+          receivedValue: JSON.stringify(raw),
+          code: 'ROW_REJECTED',
+          level: 'error',
+          technicalMessage:
+            'Required row values are missing or invalid.',
+          friendlyMessage:
+            'A linha foi rejeitada por pedido, produto, SKU ou quantidade invalidos.',
+          suggestion:
+            'Preencha pedido, produto, SKU e quantidade maior que zero.',
+        }),
+      );
 
       continue;
     }
@@ -1798,6 +1984,160 @@ export function parseShopeeOrdersWorksheet(
       raw,
     };
 
+    [
+      {
+        key:
+          'createdAt',
+        header:
+          canonicalHeaders.createdAt,
+        value:
+          line.createdAt,
+      },
+      {
+        key:
+          'paidAt',
+        header:
+          canonicalHeaders.paidAt,
+        value:
+          line.paidAt,
+      },
+      {
+        key:
+          'completedAt',
+        header:
+          canonicalHeaders.completedAt,
+        value:
+          line.completedAt,
+      },
+    ].forEach(
+      (field) => {
+        const rawValue =
+          getRowValue(
+            worksheet,
+            rowIndex,
+            range.s.c,
+            field.header,
+          );
+
+        if (
+          hasText(rawValue) &&
+          field.value === null
+        ) {
+          problems.push(
+            createProblem({
+              rowNumber:
+                rowIndex + 1,
+              columnName:
+                field.header === null
+                  ? field.key
+                  : headers[field.header],
+              receivedValue:
+                rawValue,
+              code:
+                'INVALID_DATE',
+              level:
+                'warning',
+              technicalMessage:
+                'Date value could not be parsed.',
+              friendlyMessage:
+                'A data da linha nao pode ser interpretada.',
+              suggestion:
+                'Use uma data valida, por exemplo 31/07/2026.',
+            }),
+          );
+        }
+      },
+    );
+
+    [
+      {
+        key:
+          'originalPrice',
+        header:
+          canonicalHeaders.originalPrice,
+        value:
+          line.originalPrice,
+      },
+      {
+        key:
+          'agreedPrice',
+        header:
+          canonicalHeaders.agreedPrice,
+        value:
+          line.agreedPrice,
+      },
+      {
+        key:
+          'productSubtotal',
+        header:
+          canonicalHeaders.productSubtotal,
+        value:
+          line.productSubtotal,
+      },
+      {
+        key:
+          'transactionFee',
+        header:
+          canonicalHeaders.transactionFee,
+        value:
+          line.transactionFee,
+      },
+      {
+        key:
+          'netCommissionFee',
+        header:
+          canonicalHeaders.netCommissionFee,
+        value:
+          line.netCommissionFee,
+      },
+      {
+        key:
+          'netServiceFee',
+        header:
+          canonicalHeaders.netServiceFee,
+        value:
+          line.netServiceFee,
+      },
+    ].forEach(
+      (field) => {
+        const rawValue =
+          getRowValue(
+            worksheet,
+            rowIndex,
+            range.s.c,
+            field.header,
+          );
+
+        if (
+          hasText(rawValue) &&
+          field.value === null
+        ) {
+          problems.push(
+            createProblem({
+              rowNumber:
+                rowIndex + 1,
+              columnName:
+                field.header === null
+                  ? field.key
+                  : headers[field.header],
+              receivedValue:
+                rawValue,
+              code:
+                'INVALID_MONEY',
+              level:
+                'warning',
+              technicalMessage:
+                'Money value could not be parsed.',
+              friendlyMessage:
+                'O valor monetario da linha nao pode ser interpretado.',
+              suggestion:
+                'Use valores como 1234,56 ou 1.234,56.',
+            }),
+          );
+        }
+      },
+    );
+
     orderLines.push(
       line,
     );
@@ -1958,5 +2298,14 @@ export function parseShopeeOrdersWorksheet(
     },
 
     errors,
+    problems,
+    problemSummary:
+      summarizeImportProblems({
+        validRows:
+          orderLines.length,
+        rejectedRows:
+          invalidRows,
+        problems,
+      }),
   };
 }

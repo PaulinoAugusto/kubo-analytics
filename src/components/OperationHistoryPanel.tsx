@@ -104,6 +104,10 @@ function getOperationLabel(
       return 'Exclusao de custo';
     case 'profitability_refresh':
       return 'Atualizacao de rentabilidade';
+    case 'database_backup':
+      return 'Backup do banco';
+    case 'database_migration':
+      return 'Migracao do banco';
     default:
       return operationType;
   }

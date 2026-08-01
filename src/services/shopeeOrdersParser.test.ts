@@ -708,3 +708,128 @@ describe('parseShopeeOrdersWorksheet', () => {
     );
   });
 });
+
+describe('parseShopeeOrdersWorksheet import problems', () => {
+  const headers = [
+    'ID do pedido',
+    'Status do pedido',
+    'Status da Devolucao Reembolso',
+    'Data de criacao do pedido',
+    'Hora do pagamento do pedido',
+    'N de referencia do SKU principal',
+    'Nome do Produto',
+    'Numero de referencia SKU',
+    'Nome da variacao',
+    'Preco original',
+    'Preco acordado',
+    'Quantidade',
+    'Returned quantity',
+    'Subtotal do produto',
+    'Desconto do vendedor',
+    'Desconto do vendedor',
+    'Valor Total',
+    'Taxa de transacao',
+    'Taxa de comissao bruta',
+    'Taxa de comissao liquida',
+    'Taxa de servico bruta',
+    'Taxa de servico liquida',
+    'Total global',
+    'Valor estimado do frete',
+    'Hora completa do pedido',
+  ];
+
+  it('detalha coluna obrigatoria ausente', () => {
+    const result =
+      parseShopeeOrdersWorksheet(
+        createWorksheet([
+          [
+            'ID do Pedido',
+            'Status do Pedido',
+            'Nome do Produto',
+          ],
+          [
+            'ORD-1',
+            'Completed',
+            'Produto A',
+          ],
+        ]),
+      );
+
+    expect(
+      result.problems?.some(
+        (problem) =>
+          problem.code ===
+          'REQUIRED_COLUMN_MISSING',
+      ),
+    ).toBe(true);
+  });
+
+  it('detalha linha parcial, data invalida, valor invalido, linha vazia e cabecalho desconhecido', () => {
+    const result =
+      parseShopeeOrdersWorksheet(
+        createWorksheet([
+          [
+            ...headers,
+            'Cabecalho extra',
+          ],
+          [
+            'ORD-80',
+            'Completed',
+            'None',
+            '31/13/2026',
+            '',
+            'PARENT-80',
+            'Produto Problema',
+            'SKU-80',
+            '',
+            'abc',
+            '',
+            1,
+            0,
+            10,
+            '',
+            '',
+            10,
+            1,
+            '',
+            2,
+            '',
+            3,
+            10,
+            '',
+            '',
+            'extra',
+          ],
+          [],
+          [
+            '',
+            'Completed',
+            'None',
+            '2026-05-01',
+            '',
+            '',
+            'Produto sem pedido e sku',
+            '',
+          ],
+        ]),
+      );
+
+    expect(result.summary.parsedRows).toBe(1);
+    expect(result.summary.invalidRows).toBe(1);
+    expect(result.problemSummary?.partialImport).toBe(true);
+    expect(
+      result.problems?.map(
+        (problem) =>
+          problem.code,
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        'UNKNOWN_HEADER',
+        'INVALID_DATE',
+        'INVALID_MONEY',
+        'EMPTY_ROW',
+        'ROW_REJECTED',
+      ]),
+    );
+  });
+});
